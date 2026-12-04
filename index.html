@@ -299,6 +299,7 @@ body.touch #cmd-touchmode { display: inline-block; }
     <button type="button" data-order="charge"><kbd>3</kbd>Bayonet charge</button>
     <button type="button" data-order="volley"><kbd>4</kbd>Volley fire</button>
     <button type="button" data-order="hold"><kbd>5</kbd>Hold position</button>
+    <button type="button" data-order="chargeAt" id="cmd-chargeat" hidden><kbd>6</kbd>Charge here</button>
     <button type="button" id="cmd-touchmode">Drag: select</button>
     <button type="button" id="cmd-all"><kbd>X</kbd>Select all</button>
     <button type="button" id="cmd-exit"><kbd>Tab</kbd>Back to the field</button>
@@ -1011,6 +1012,28 @@ function bfs(field, s) {
   }
 }
 function computeFlow(px, pz, lvl) { flowCell = nodeAt(px, pz, lvl); bfs(flow, flowCell); }
+// one field toward whichever defender is nearest, shared by every zombie when the army is large
+let armyF = null, armyT = -1;
+function armyFlow() {
+  const now = performance.now();
+  if (armyF && now - armyT < 400) return armyF;
+  armyT = now; if (!armyF) armyF = new Float32Array(NN * 2);
+  armyF.fill(1e9); let t = 0;
+  const seed = (x, z, l) => { const c = nodeAt(x, z, l || 0); if (!blocked[c] && armyF[c] > 0) { armyF[c] = 0; queue[t++] = c; } };
+  if (player.alive) seed(player.x, player.z, player.lvl);
+  for (const m of mates) if (!m.dead) seed(m.x, m.z, m.lvl);
+  for (const c of civs) if (civTargetable(c)) seed(c.x, c.z, 0);
+  let h = 0; const field = armyF;
+  while (h < t) {
+    const c = queue[h++], base = c >= NN ? NN : 0, cc = c - base, ci = cc % GN, cj = (cc / GN) | 0, nd = field[c] + 1;
+    if (ci > 0) { const n = c - 1; if (!blocked[n] && field[n] > nd) { field[n] = nd; queue[t++] = n; } }
+    if (ci < GN - 1) { const n = c + 1; if (!blocked[n] && field[n] > nd) { field[n] = nd; queue[t++] = n; } }
+    if (cj > 0) { const n = c - GN; if (!blocked[n] && field[n] > nd) { field[n] = nd; queue[t++] = n; } }
+    if (cj < GN - 1) { const n = c + GN; if (!blocked[n] && field[n] > nd) { field[n] = nd; queue[t++] = n; } }
+    if (rampCell[cc]) { const n = (base ? 0 : NN) + cc; if (!blocked[n] && field[n] > nd) { field[n] = nd; queue[t++] = n; } }
+  }
+  return armyF;
+}
 // flow fields toward arbitrary destinations, for soldiers sent across the field
 const fieldCache = new Map();
 function fieldTo(tx, tz, tl = 0) {
@@ -1622,32 +1645,78 @@ const TYPES = {
   cuirassier: { hp: 330, speed: 1.35, dmg: 26, reach: 1.45, windup: 0.75, cooldown: 1.3, scale: 1.2, armor: 0.42, score: 40, gold: 45 },
 };
 function part(geo, m, x, y, z, parent) { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; parent.add(me); return me; }
+/* ---------------- Crowds: the dead are drawn in batches ---------------- */
+// Each zombie keeps its jointed skeleton of plain nodes; every frame their parts are copied into one
+// instanced mesh per part shape, so a street full of the dead costs a handful of draw calls.
+const zRender = new Set(), zPools = new Map();
+const zLam = new THREE.MeshLambertMaterial({ color: 0xffffff }), zBas = new THREE.MeshBasicMaterial({ color: 0xffffff });
+let zSlots = null;
+function zpart(geo, m, x, y, z, parent) {
+  const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o);
+  o.userData.pk = geo.uuid + (m.isMeshBasicMaterial ? 'b' : 'l'); o.userData.geo = geo; o.userData.basic = !!m.isMeshBasicMaterial; o.userData.col = m.color;
+  zSlots.push(o); return o;
+}
+function zPool(o) {
+  let P = zPools.get(o.userData.pk);
+  if (!P) { P = { geo: o.userData.geo, basic: o.userData.basic, cap: 0, mesh: null, n: 0 }; zPools.set(o.userData.pk, P); }
+  return P;
+}
+function zGrow(P, need) {
+  let cap = Math.max(256, P.cap); while (cap < need) cap *= 2;
+  if (P.mesh) { scene.remove(P.mesh); P.mesh.dispose(); }
+  const im = new THREE.InstancedMesh(P.geo, P.basic ? zBas : zLam, cap);
+  im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, new THREE.Color(1, 1, 1));
+  im.frustumCulled = false; im.castShadow = !P.basic; im.receiveShadow = false; im.count = 0;
+  scene.add(im); P.mesh = im; P.cap = cap;
+}
+function syncCrowd() {
+  for (const P of zPools.values()) P.n = 0;
+  const live = [];
+  for (const g of zRender) {
+    if (!g.parent) { zRender.delete(g); continue; }
+    if (!g.visible) continue;
+    live.push(g); for (const o of g.userData.slots) zPool(o).n++;
+  }
+  for (const P of zPools.values()) { if (P.n > P.cap) zGrow(P, P.n); P.n = 0; }
+  for (const g of live) {
+    g.updateMatrixWorld(true);
+    for (const o of g.userData.slots) { const P = zPool(o); P.mesh.setMatrixAt(P.n, o.matrixWorld); P.mesh.setColorAt(P.n, o.userData.col); P.n++; }
+  }
+  for (const P of zPools.values()) {
+    if (!P.mesh) continue;
+    if (!P.mesh.parent) scene.add(P.mesh);
+    P.mesh.count = P.n; P.mesh.instanceMatrix.needsUpdate = true; if (P.mesh.instanceColor) P.mesh.instanceColor.needsUpdate = true;
+  }
+}
+// how many of the dead can be on the field at once
+const crowdCap = (want) => Math.min(want, TOUCH ? 110 : 250);
+
 function buildZombie(type) {
-  const g = new THREE.Group(); g.rotation.order = 'YXZ';
+  const g = new THREE.Group(); g.rotation.order = 'YXZ'; zSlots = [];
   const skin = mat(pick([0x7f8b6c, 0x8a8f74, 0x6f7d63, 0x979580, 0x7a7466]));
   const coat = mat(type === 'cuirassier' ? 0x2c3442 : pick([0x3d4a3a, 0x6e2b26, 0x4b4535, 0x5c5b52, 0x5a2f3d, 0x7a6a4a]));
   const trousers = mat(pick([0xb8b09a, 0x4a4438, 0x8c8675, 0x6a6458]));
   const dark = mat(0x1d1a17);
   const legL = new THREE.Group(); legL.position.set(-0.13, 0.9, 0); g.add(legL);
   const legR = new THREE.Group(); legR.position.set(0.13, 0.9, 0); g.add(legR);
-  for (const L of [legL, legR]) { part(ZG.leg, trousers, 0, -0.44, 0, L); part(ZG.boot, dark, 0, -0.82, 0.04, L); }
+  for (const L of [legL, legR]) { zpart(ZG.leg, trousers, 0, -0.44, 0, L); zpart(ZG.boot, dark, 0, -0.82, 0.04, L); }
   const body = new THREE.Group(); body.position.y = 0.9; g.add(body);
-  part(ZG.torso, coat, 0, 0.36, 0, body);
-  part(ZG.belt, mat(0xcfc6ad), 0, 0.06, 0, body);
-  if (type !== 'cuirassier' && Math.random() < 0.6) { const s = part(ZG.strap, mat(0xcfc6ad), 0, 0.36, 0, body); s.rotation.z = 0.6; }
-  if (type === 'cuirassier') part(ZG.cuirass, steelZ, 0, 0.4, 0, body);
+  zpart(ZG.torso, coat, 0, 0.36, 0, body);
+  zpart(ZG.belt, mat(0xcfc6ad), 0, 0.06, 0, body);
+  if (type !== 'cuirassier' && Math.random() < 0.6) { const s = zpart(ZG.strap, mat(0xcfc6ad), 0, 0.36, 0, body); s.rotation.z = 0.6; }
+  if (type === 'cuirassier') zpart(ZG.cuirass, steelZ, 0, 0.4, 0, body);
   const head = new THREE.Group(); head.position.set(0, 0.72, 0); body.add(head);
-  part(ZG.head, skin, 0, 0.17, 0, head);
+  zpart(ZG.head, skin, 0, 0.17, 0, head);
   const em = type === 'runner' ? eyeRed : type === 'cuirassier' ? eyeAmber : eyeDull;
-  part(ZG.eye, em, -0.075, 0.2, 0.165, head); part(ZG.eye, em, 0.075, 0.2, 0.165, head);
-  part(ZG.mouth, dark, 0, 0.07, 0.165, head);
-  if (type === 'cuirassier') { part(ZG.helm, steelZ, 0, 0.3, 0, head); part(ZG.crest, mat(0x2b1c12), 0, 0.46, -0.02, head); }
-  else if (Math.random() < 0.4) part(ZG.shako, dark, 0, 0.47, 0, head);
+  zpart(ZG.eye, em, -0.075, 0.2, 0.165, head); zpart(ZG.eye, em, 0.075, 0.2, 0.165, head);
+  zpart(ZG.mouth, dark, 0, 0.07, 0.165, head);
+  if (type === 'cuirassier') { zpart(ZG.helm, steelZ, 0, 0.3, 0, head); zpart(ZG.crest, mat(0x2b1c12), 0, 0.46, -0.02, head); }
+  else if (Math.random() < 0.4) zpart(ZG.shako, dark, 0, 0.47, 0, head);
   const armL = new THREE.Group(); armL.position.set(-0.36, 0.64, 0); body.add(armL);
   const armR = new THREE.Group(); armR.position.set(0.36, 0.64, 0); body.add(armR);
-  for (const A of [armL, armR]) { part(ZG.arm, coat, 0, -0.3, 0, A); part(ZG.hand, skin, 0, -0.66, 0, A); }
+  for (const A of [armL, armR]) { zpart(ZG.arm, coat, 0, -0.3, 0, A); zpart(ZG.hand, skin, 0, -0.66, 0, A); }
   g.scale.setScalar(TYPES[type].scale);
-  g.userData = { legL, legR, body, head, armL, armR };
+  g.userData = { legL, legR, body, head, armL, armR, slots: zSlots }; zRender.add(g);
   return g;
 }
 
@@ -1725,6 +1794,7 @@ const ORDERS = {
   charge: { name: 'Bayonet charge', short: 'Charge' },
   volley: { name: 'Volley fire', short: 'Volley' },
   hold: { name: 'Hold position', short: 'Hold' },
+  chargeAt: { name: 'Charge here', short: 'Charging' },
 };
 const ORDER_KEYS = ['follow', 'attack', 'charge', 'volley', 'hold'];
 const MATE_POSES = {
@@ -2564,6 +2634,12 @@ const selected = () => mates.filter((m) => m.sel && !m.dead);
 function cmdMsg(t) { $('cmd-msg').textContent = t; cmd.msgT = 3; }
 function selectAll() { for (const m of mates) m.sel = !m.dead; }
 function issueOrder(order) {
+  if (order === 'chargeAt') {
+    const pool = selected().some((m) => m.kind === 'cav') ? selected() : mates;
+    const cav = pool.filter((m) => !m.dead && m.kind === 'cav');
+    if (!cav.length) { cmdMsg('There is no cavalry left to charge with.'); return; }
+    cmd.charging = cav; cmdMsg(`${cav.length} horsemen ready. ${TOUCH ? 'Tap' : 'Click'} the ground where they should charge.`); return;
+  }
   const sel = selected();
   if (!sel.length) { cmdMsg('Select soldiers first: drag a box over them, or press X for everyone.'); narrateOnce('select', 8); return; }
   const vid = ++volleySeq;
@@ -2577,6 +2653,13 @@ function issueOrder(order) {
   sfx(order === 'charge' ? 'bugle' : 'order');
   const d = shout(order);
   if (order === 'charge') chargeCry(d ? d - 0.25 : 0);
+}
+function cmdChargeAt(cx, cy) {
+  const cav = cmd.charging; cmd.charging = null;
+  const g = groundAt(cx, cy); if (!g || !cav) return false;
+  for (const m of cav) { if (m.dead) continue; m.order = 'chargeAt'; m.cx = g.x + rand(-2.5, 2.5); m.cz = g.z + rand(-2.5, 2.5); m.target = null; }
+  feed(`${cav.length} horsemen: Charge!`); sfx('bugle'); const d = shout('charge'); chargeCry(d ? d - 0.25 : 0);
+  return true;
 }
 function finishSelect(x0, y0, x1, y1, add) {
   const small = Math.abs(x1 - x0) < 6 && Math.abs(y1 - y0) < 6;
@@ -2620,7 +2703,8 @@ function enterCommand() {
   mouseAim = false;
   for (const k in keys) keys[k] = false;
   if (document.pointerLockElement) document.exitPointerLock();
-  $('cmd').hidden = false; $('hud').classList.add('commanding');
+  $('cmd').hidden = false; $('hud').classList.add('commanding'); cmd.charging = null;
+  $('cmd-chargeat').hidden = !mates.some((m) => m.kind === 'cav' && !m.dead);
   if (!selected().length) cmdMsg('Drag a box over soldiers to select them, or press X for everyone.');
 }
 function closeCommandUI() {
@@ -2637,6 +2721,7 @@ function updateCommandCam(rdt) {
   cmd.fx = clamp(cmd.fx + (B.fx * f + B.rx * s) * sp, -BOUND, BOUND);
   cmd.fz = clamp(cmd.fz + (B.fz * f + B.rz * s) * sp, -BOUND, BOUND);
   cmd.yaw += ((keys.KeyQ ? 1 : 0) - (keys.KeyE ? 1 : 0)) * 1.4 * rdt;
+  if (PX && PX.map === 'etoile') cmd.h = Math.max(cmd.h, 34); // stay above the Arc
 }
 function updateMarkers() {
   let used = 0;
@@ -2814,7 +2899,7 @@ function updateZombies(dt) {
       if (z.losT <= 0) { z.losT = rand(0.2, 0.35); z.los = dist < 16 && sameLvl && (z.lvl === 1 ? dist < 2.5 : clearLine(z.x, z.z, T.x, T.z)); }
       let tx = dx / dist, tz = dz / dist;
       if (!z.los && dist > 1.5) {
-        const Fd = T === player ? flow : fieldTo(T.x, T.z, T.lvl || 0);
+        const Fd = T === player ? flow : mates.length > 12 ? armyFlow() : fieldTo(T.x, T.z, T.lvl || 0);
         if (!FORT || fieldAt(Fd, z.x, z.z, z.lvl || 0) < 1e8) { const fd = descend(Fd, z.x, z.z, z.lvl || 0); if (fd) { tx = fd[0]; tz = fd[1]; } }
         else {
           // shut out of the fort: batter the gate, or heap up under a wall and climb
@@ -3555,6 +3640,7 @@ function storyAmbient(dt) {
   if (CH && CH.n === 2) { ch2Spawn(dt, story.amb); return; }
   if (CH && CH.n === 3) { ch3Spawn(dt, story.amb); return; }
   if (CH && CH.n === 4) { ch4Spawn(dt, story.amb); return; }
+  if (CH && CH.n === 5) { ch5Spawn(dt, story.amb); return; }
   const A = story.amb; if (!A) return;
   A.t -= dt; if (A.t > 0) return; A.t = A.every;
   const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
@@ -3978,6 +4064,8 @@ const MAPS = {
   fort: { name: 'The Star Fort', blurb: 'Hold a bastioned fort against far more of them. They batter the gate and climb their own dead to reach the walls.', build: buildFort, atmos: 'dusk', start: [0, 6, Math.PI], view: [0, 0, 30, 15] },
   coast: { name: 'The coastal fortress', story: true, build: buildCoast, atmos: 'mist', start: [0, 56, 0], view: [0, 30, 26, 11] },
   england: { name: 'The English port', story: true, build: buildEngland, atmos: 'mist', start: [0, 40, 0], view: [0, 0, 30, 12] },
+  seine: { name: 'The bridges of Paris', story: true, build: buildSeine, atmos: 'overcast', start: [20, -17, 0], view: [22, 0, 30, 14] },
+  etoile: { name: 'The Arc de Triomphe', story: true, build: buildEtoile, atmos: 'dusk', start: [0, 50, 0], view: [0, -26, 34, 16] },
   saxony: { name: 'The Elbe crossing', story: true, build: buildSaxony, atmos: 'overcast', start: [0, 52, 0], view: [0, 40, 14, 5] },
   burning: { name: 'Saint-Aubin', story: true, build: buildBurning, atmos: 'night', start: [0, 52, 0], view: [0, 47, 12, 4.5] },
 };
@@ -3988,7 +4076,7 @@ function loadMap(id) {
   for (const g of mapGeos) g.dispose(); mapGeos.length = 0;
   for (const m of mapMats) { if (m.map) m.map.dispose(); m.dispose(); } mapMats.length = 0;
   colliders.length = 0; spawnPoints.length = 0; fires.length = 0; animated.length = 0;
-  cartPos.x = cartPos.z = 9999; SB = null; FORT = null; SX = null; SC = null; SE = null; hideCarriage(); clearShells();
+  cartPos.x = cartPos.z = 9999; SB = null; FORT = null; SX = null; SC = null; SE = null; PX = null; hideCarriage(); clearShells();
   tops.length = 0; ramps.length = 0; WALL_H = 4;
   curMap = id; mapDef = MAPS[id];
   mapDef.build(); setAtmos(ATMOS[mapDef.atmos]); rebuildNav();
@@ -4103,7 +4191,16 @@ function buildCannon() {
 // where a unit's standing orders want it to be (null: nowhere in particular)
 function orderDest(m, P, followers) {
   if (m.order === 'follow') {
-    const a = (followers.indexOf(m) / Math.max(1, followers.length)) * Math.PI * 2 + 0.3, r = m.kind === 'cav' ? 5 : m.kind === 'gun' ? 4.5 : 3.4;
+    // a big following forms rings round you rather than one crush; a small one keeps its single ring
+    const n = followers.length, idx = followers.indexOf(m), per = n > 14 ? 14 : Math.max(1, n), ring = n > 14 ? Math.floor(idx / per) : 0;
+    let a = ((idx % per) / per) * Math.PI * 2 + 0.3 + ring * 0.22; const r = (m.kind === 'cav' ? 5 : m.kind === 'gun' ? 4.5 : 3.4) + ring * 2.4;
+    if (n > 14) {
+      // a column on the march trails behind the way you are going, so the road ahead stays in view
+      const sp = Math.hypot(P.vx || 0, P.vz || 0);
+      if (sp > 1.5) { P.rearX = -(P.vx / sp); P.rearZ = -(P.vz / sp); }
+      const rb = Math.atan2(P.rearZ === undefined ? 1 : P.rearZ, P.rearX === undefined ? 0 : P.rearX);
+      a = rb + ((idx % per) / Math.max(1, per - 1) - 0.5) * 3.0;
+    }
     let x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
     const l = P.lvl || 0;
     if (l === 1) { const s = snapTop(x, z); x = s.x; z = s.z; }
@@ -4132,7 +4229,8 @@ function updateCav(m, dt, P, followers) {
   let dest = orderDest(m, P, followers), run = false, mode = 'ride', fx = null, fz = null;
   if (dest) dest.l = 0;
   const t = m.close;
-  if (m.order === 'charge') { if (t) { dest = { x: t.x, z: t.z, l: 0 }; run = true; } else { m.order = 'hold'; m.hx = m.x; m.hz = m.z; m.hl = 0; m.hfx = m.dx; m.hfz = m.dz; } }
+  if (m.order === 'chargeAt') { dest = { x: m.cx, z: m.cz, l: 0 }; run = true; if (Math.hypot(m.cx - m.x, m.cz - m.z) < 3) { m.order = 'hold'; m.hx = m.x; m.hz = m.z; m.hl = 0; m.hfx = m.dx; m.hfz = m.dz; } }
+  else if (m.order === 'charge') { if (t) { dest = { x: t.x, z: t.z, l: 0 }; run = true; } else { m.order = 'hold'; m.hx = m.x; m.hz = m.z; m.hl = 0; m.hfx = m.dx; m.hfz = m.dz; } }
   else if (m.order === 'attack' && t && !m.target) dest = { x: t.x, z: t.z, l: 0 };
   m.swingCd -= dt;
   if (t && m.closeD < 2.9) {
@@ -4236,7 +4334,7 @@ function updateCannonUnit(m, dt, P, followers) {
   m.dx = Math.sin(m.yaw); m.dz = Math.cos(m.yaw);
   m.mode = m.rounds <= 0 ? 'reload' : m.target ? 'aim' : 'port';
   m.moving = sp / 4.4;
-  if (m.target && m.rounds > 0 && sp < 0.1 && Math.abs(wrapA(want - m.yaw)) < 0.06) fireCannon(m);
+  if (m.target && m.rounds > 0 && !(m.ammo <= 0) && sp < 0.1 && Math.abs(wrapA(want - m.yaw)) < 0.06) fireCannon(m);
   m.recoil = Math.max(0, (m.recoil || 0) - dt * 2.2);
   u.barrel.position.z = 0.25 - m.recoil * 0.35;
   const td = m.target ? Math.hypot(m.target.x - m.x, m.target.z - m.z) : 20;
@@ -4251,7 +4349,7 @@ function setCrew(m, up) {
   c.rotation.x = up ? 0 : -Math.PI / 2; c.position.y = up ? 0 : 0.18;
 }
 function fireCannon(m) {
-  const z = m.target; m.rounds = 0; m.recoil = 1;
+  const z = m.target; m.rounds = 0; m.recoil = 1; if (m.ammo !== undefined) m.ammo--;
   const u = m.mesh.userData; m.mesh.updateMatrixWorld(true); u.tip.getWorldPosition(_v2);
   const d = Math.hypot(z.x - m.x, z.z - m.z), lead = d / 90;
   const tx = z.x + z.dx * z.speed * lead + rand(-1, 1) * d * 0.025, tz = z.z + z.dz * z.speed * lead + rand(-1, 1) * d * 0.025;
@@ -5562,6 +5660,419 @@ const CH4 = {
 };
 
 CHAPTERS[3] = CH4;
+
+/* ---------------- Chapter V: Paris ---------------- */
+let PX = null;
+// stone façades with rows of tall windows, drawn once and tiled over every block in Paris
+let facadeTex = null;
+function getFacadeTex() {
+  if (facadeTex) return facadeTex;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#b9ad94'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#a89c84'; g.fillRect(0, 54, 64, 4);
+  g.fillStyle = '#ddd3bd'; g.fillRect(18, 8, 28, 42);
+  g.fillStyle = '#2a2a2e'; g.fillRect(21, 11, 22, 37);
+  g.fillStyle = '#4a4a52'; g.fillRect(31, 11, 2, 37); g.fillRect(21, 28, 22, 2);
+  g.fillStyle = '#3a3226'; g.fillRect(16, 48, 32, 3);
+  facadeTex = new THREE.CanvasTexture(c); facadeTex.wrapS = facadeTex.wrapT = THREE.RepeatWrapping; facadeTex.magFilter = THREE.NearestFilter;
+  return facadeTex;
+}
+function facadeMat(w, h) { const t = getFacadeTex().clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(w / 3.2)), Math.max(1, Math.round(h / 3.6))); return mm(new THREE.MeshLambertMaterial({ map: t })); }
+// a Paris block: solid, with window façades on all four sides and a slate mansard roof
+function parisBlock(x0, z0, x1, z1, h, roofCol = 0x4a5060) {
+  const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  block(cx, h / 2, cz, w, h, d, mat(0xb2a68e)); addCollider(cx, cz, w, d, h + 1.5);
+  const fx = facadeMat(w, h), fz = facadeMat(d, h);
+  for (const s of [-1, 1]) {
+    addMesh(mg(new THREE.PlaneGeometry(w, h)), fx, cx, h / 2, cz + s * (d / 2 + 0.03), false).rotation.y = s > 0 ? 0 : Math.PI;
+    addMesh(mg(new THREE.PlaneGeometry(d, h)), fz, cx + s * (w / 2 + 0.03), h / 2, cz, false).rotation.y = s * Math.PI / 2;
+  }
+  const r = roofMesh(w, d, Math.min(w, d) * 0.22 + 1.2, roofCol); r.position.set(cx, h, cz); world.add(r);
+}
+// a rotated block for the wedges round the Étoile
+function parisWedge(cx, cz, w, d, h, ang) {
+  const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = ang; world.add(g);
+  block(0, h / 2, 0, w, h, d, mat(0xb2a68e), true, g);
+  const fx = facadeMat(w, h), fz = facadeMat(d, h);
+  for (const s of [-1, 1]) {
+    addMesh(mg(new THREE.PlaneGeometry(w, h)), fx, 0, h / 2, s * (d / 2 + 0.03), false, g).rotation.y = s > 0 ? 0 : Math.PI;
+    addMesh(mg(new THREE.PlaneGeometry(d, h)), fz, s * (w / 2 + 0.03), h / 2, 0, false, g).rotation.y = s * Math.PI / 2;
+  }
+  const r = roofMesh(w, d, 3, 0x4a5060); r.position.set(0, h, 0); g.add(r);
+  addOBB(cx, cz, w, d, h + 1.5, ang);
+}
+function seineWater(x0, x1) { addCollider((x0 + x1) / 2, 0, x1 - x0, 18, 0.4, 'water'); }
+function parapet(x0, x1, z) { const c = (x0 + x1) / 2; block(c, 0.5, z, x1 - x0, 1.0, 0.45, mat(0x9a917e)); addCollider(c, z, x1 - x0, 0.45, 1.0); }
+function buildSeine() {
+  PX = { map: 'seine', arts: { x: 22, z0: -9.6, z1: 9.6 }, neuf: { x: -34, z0: -9.6, z1: 9.6 },
+    south: [[10.5, 57], [33.5, 57], [22, 50], [57, 15]], behind: [[48, -57], [57, -16], [20, -57], [36, -57]],
+    neufS: [[-36, 57], [-56, 16]], street: [[-34, -58], [-38, -58], [-30, -58]] };
+  groundMesh(92, 88, 80);
+  // the river, between its stone quays
+  const wm = mm(new THREE.MeshLambertMaterial({ color: 0x2f4650 }));
+  addMesh(mg(new THREE.PlaneGeometry(200, 18.4)), wm, 0, 0.03, 0, false).rotation.x = -Math.PI / 2;
+  const ft = makeTex(140, 160, 170, 90, 900, 1); ft.repeat.set(30, 3);
+  addMesh(mg(new THREE.PlaneGeometry(200, 18.2)), mm(new THREE.MeshBasicMaterial({ map: ft, transparent: true, opacity: 0.12, depthWrite: false })), 0, 0.045, 0, false).rotation.x = -Math.PI / 2;
+  animated.push((dt) => { ft.offset.x -= dt * 0.03; });
+  seineWater(-70, -40); seineWater(-28, 18); seineWater(26, 70);
+  for (const z of [-9.6, 9.6]) { parapet(-62, -40, z); parapet(-28, 18, z); parapet(26, 62, z); }
+  strip(-62, -15, 62, -15, 10, 0.012, [120, 112, 98]); strip(-62, 15, 62, 15, 10, 0.012, [120, 112, 98]);
+  strip(-34, -18, -34, -60, 13, 0.013, [110, 102, 90]);
+  // the Pont des Arts: iron arches and a timber deck for walkers
+  const iron = mat(0x2d3033), deck = mat(0x6a5440);
+  block(22, 0.06, 0, 8, 0.12, 19.6, deck, false);
+  for (const sx of [18.2, 25.8]) {
+    block(sx, 0.55, 0, 0.12, 0.08, 19.6, iron, false); block(sx, 1.05, 0, 0.12, 0.08, 19.6, iron, false);
+    for (let z = -9; z <= 9; z += 1.2) block(sx, 0.55, z, 0.06, 1.0, 0.06, iron, false);
+    addCollider(sx, 0, 0.3, 19.2, 1.1);
+  }
+  for (const z of [-5.4, 0, 5.4]) { const a = addMesh(mg(new THREE.TorusGeometry(2.4, 0.16, 6, 18, Math.PI)), iron, 22, -2.1, z, false); a.rotation.y = Math.PI / 2; a.scale.set(1, 0.8, 1.5); }
+  // the Pont Neuf: broad stone, with half-moon bays over each pier
+  const stone = mat(0xa49a84);
+  block(-34, 0.06, 0, 12, 0.12, 19.6, mat(0x8a826f), false);
+  for (const sx of [-40.2, -27.8]) { block(sx, 0.5, 0, 0.5, 1.0, 19.2, stone); addCollider(sx, 0, 0.5, 19.2, 1.0); for (const z of [-4.5, 0, 4.5]) { block(sx + Math.sign(sx + 34) * 0.8, 0.5, z, 1.4, 1.0, 2.2, stone); } }
+  for (const [x, z] of [[-40.2, -9.4], [-27.8, -9.4], [-40.2, 9.4], [-27.8, 9.4], [17.8, -9.6], [26.2, -9.6], [17.8, 9.6], [26.2, 9.6]]) { block(x, 1.8, z, 0.14, 3.6, 0.14, iron); block(x, 3.7, z, 0.4, 0.4, 0.4, mat(0xffd9a0, { emissive: 0x806030 }), false); }
+  // the Right Bank: the Louvre along the quay, blocks either side of the street that runs north from the Pont Neuf
+  parisBlock(-12, -42, 44, -26, 13, 0x3e4450);
+  for (let x = -6; x <= 40; x += 11.5) { block(x, 7, -25.6, 3, 14, 0.8, mat(0xc4b89e)); block(x, 15.2, -26, 4, 3.6, 2.4, mat(0x3e4450)); }
+  parisBlock(-27, -58, -12, -24, 12); parisBlock(-60, -58, -41, -24, 12);
+  parisBlock(52, -58, 60, -24, 11); parisBlock(-12, -60, 44, -50, 10);
+  // the Left Bank: the Institut with its dome, faced across the river by the Louvre
+  parisBlock(13, 28, 31, 42, 12);
+  const dome = addMesh(mg(new THREE.SphereGeometry(4.6, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), mat(0x5a6270), 22, 14, 30, true); dome.scale.y = 1.3;
+  block(22, 13, 30, 7, 2.2, 7, mat(0xc4b89e));
+  block(22, 21, 30, 0.6, 2.2, 0.6, mat(0xc9a253), false);
+  parisBlock(-60, 26, -44, 58, 11); parisBlock(-28, 26, 8, 58, 12); parisBlock(36, 26, 60, 58, 11);
+  for (const [x, z] of [[-6, -20], [8, -20], [-20, -20], [40, -20], [-50, 21], [-14, 21], [46, 21]]) tree(x, z, 'round');
+  // abandoned carts and the debris of the army that was here first
+  for (const [x, z, r] of [[4, -16, 0.4], [42, -14, -0.6], [-12, 16, 0.2], [48, 18, 0.9]]) { const c = block(x, 0.8, z, 3.4, 1.2, 1.6, mat(0x5a432c)); c.rotation.y = r; addOBB(x, z, 3.2, 1.8, 1.4, r); }
+  for (const [x, z] of [[30, -19], [31, -19.6], [14, -19.4]]) barrel(x, z);
+  tricolour(22, -23.5);
+  spawnPoints.push(...PX.south);
+}
+function buildEtoile() {
+  const C = { x: 0, z: -26 };
+  PX = { map: 'etoile', C, champs: [[-8, 58], [8, 58], [0, 58]], cross: [[-58, 31], [58, 31]], ave: [], ring: 18 };
+  groundMesh(92, 88, 80);
+  disc(C.x, C.z, 25, 0.011, [128, 120, 104]);
+  strip(0, -2, 0, 62, 30, 0.012, [118, 110, 96]);
+  strip(-62, 31, 62, 31, 6, 0.013, [110, 102, 90]);
+  // the Champs-Élysées: two rows of plane trees and the blocks behind them
+  for (let z = 6; z <= 56; z += 7) for (const x of [-13, 13]) tree(x, z, 'round');
+  parisBlock(-60, 4, -17, 28, 13); parisBlock(-60, 34, -17, 60, 13); parisBlock(17, 4, 60, 28, 13); parisBlock(17, 34, 60, 60, 13);
+  // the wedges between the avenues that leave the Étoile
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6 + Math.PI / 12; // between avenues
+    if (Math.abs(wrapA(a)) < 0.5) continue; // the Champs-Élysées runs out to the south
+    const r = 34, cx = C.x + Math.sin(a) * r, cz = C.z + Math.cos(a) * r;
+    parisWedge(cx, cz, 11, 14, 13, a);
+  }
+  for (let k = 1; k < 12; k++) {
+    const a = k * Math.PI / 6; let r = 30;
+    while (r > 20 && (Math.abs(C.x + Math.sin(a) * r) > 57 || Math.abs(C.z + Math.cos(a) * r) > 57)) r -= 1;
+    PX.ave.push([C.x + Math.sin(a) * r, C.z + Math.cos(a) * r]);
+  }
+  // the Arc: four great piers, the vault and the attic above
+  const st = mat(0xd4c8ac), st2 = mat(0xc2b598);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = C.x + sx * 7.5, z = C.z + sz * 3.75;
+    block(x, 9, z, 7, 18, 4.5, st); addCollider(x, z, 7, 4.5, 18);
+    block(x, 5, z + sz * 2.3, 4.4, 6, 0.2, st2, false);
+  }
+  block(C.x, 19.5, C.z, 22, 7, 12, st); block(C.x, 23.4, C.z, 22.6, 0.8, 12.6, st2);
+  block(C.x, 16.2, C.z, 8, 1.2, 12, st2, false);
+  tricolour(C.x, C.z + 7.2);
+  // the old barricades round the Arc, with gaps for the guns to fire through
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 + Math.PI / 8, x = C.x + Math.sin(a) * PX.ring, z = C.z + Math.cos(a) * PX.ring;
+    const c = block(x, 0.75, z, 5, 1.3, 1.4, mat(0x5a432c)); c.rotation.y = a + Math.PI / 2; addOBB(x, z, 5, 1.4, 1.3, a + Math.PI / 2);
+    barrel(x + Math.cos(a) * 3, z - Math.sin(a) * 3);
+  }
+  spawnPoints.push(...PX.ave);
+}
+// spawning: a cap on the field and a queue behind it, so a wave can be thousands strong
+function ch5Spawn(dt, A) {
+  if (!A) return;
+  A.t -= dt; if (A.t > 0) return; A.t = A.every;
+  const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+  if (alive >= A.cap) return;
+  const pts = A.pts.filter(([x, z]) => Math.hypot(x - player.x, z - player.z) > 14);
+  if (!pts.length) return;
+  const [x, z] = pick(pts);
+  for (let i = 0; i < (A.burst || 2); i++) spawnZombieAt(Math.random() < (A.runners || 0.2) ? 'runner' : 'shambler', x + rand(-2, 2), z + rand(-2, 2));
+}
+function zombieMix(w, n) {
+  const r = Math.random();
+  if (w >= n * 0.3 && r < Math.min(0.15, 0.03 + w * 0.006)) return 'cuirassier';
+  return r < Math.min(0.42, 0.18 + w * 0.012) ? 'runner' : 'shambler';
+}
+const alive5 = () => zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+// one wave engine for both stands: totals, an on-field cap, a pause between waves, checkpoints
+function runWaves(st, dt, W) {
+  if (st.wave === undefined) { st.wave = W.from || 0; st.between = true; st.inter = W.first || 6; st.toSpawn = 0; st.spawnT = 0; }
+  if (st.between) {
+    st.inter -= dt;
+    if (st.inter <= 0 && st.wave < W.n) {
+      st.wave++; st.between = false; st.toSpawn = W.size(st.wave); st.total = st.toSpawn; st.spawnT = 0.3;
+      game.wave = W.scale(st.wave);
+      banner(`Wave ${st.wave} of ${W.n}`, `${st.toSpawn.toLocaleString('en')} of the dead`); sfx('drum');
+      if (W.onWave) W.onWave(st.wave);
+    }
+    return { alive: alive5(), wait: Math.ceil(Math.max(0, st.inter)) };
+  }
+  const alive = alive5(), cap = crowdCap(W.cap(st.wave));
+  st.spawnT -= dt;
+  if (st.toSpawn > 0 && st.spawnT <= 0 && alive < cap) {
+    st.spawnT = 0.1;
+    const pts = W.pts(st.wave), [x, z] = pick(pts), k = Math.min(st.toSpawn, cap - alive, 4);
+    for (let i = 0; i < k; i++) spawnZombieAt(zombieMix(st.wave, W.n), x + rand(-2.5, 2.5), z + rand(-2.5, 2.5));
+    st.toSpawn -= k;
+  }
+  if (!st.toSpawn && !alive) {
+    st.between = true; st.inter = W.rest;
+    // between waves the surgeons go along the line and the quartermaster hands out cartridges
+    for (const m of mates) if (!m.dead) m.hp = Math.min(m.maxHp, m.hp + m.maxHp * 0.35);
+    player.bandages = Math.min(3, player.bandages + 1); weapon.carts = Math.min(MAX_CART, weapon.carts + 15);
+    if (W.onClear) W.onClear(st.wave);
+  }
+  return { alive, wait: 0 };
+}
+// guns: warn when the dead are among the crews, and say how much shot is left
+function gunWatch(st) {
+  st.gw = (st.gw || 0) + 1; if (st.gw % 6) return st.danger || null;
+  let worst = null, wn = 0;
+  for (const g of mates) {
+    if (g.kind !== 'gun' || g.dead) continue;
+    let n = 0; for (const z of zombies) if (!z.dead && Math.abs(z.x - g.x) < 4 && Math.abs(z.z - g.z) < 4) n++;
+    if (n >= 2 && n > wn) { wn = n; worst = g; }
+    if (n >= 2 && g.crewHp > 0 && story.time - (g.warnT || -99) > 14) {
+      g.warnT = story.time;
+      feed(`${g.name} is being overrun! Send the cavalry: Tab, select them, Charge here (6).`); sfx('bugle');
+    }
+    if (g.ammo !== undefined) for (const t of [60, 20]) if (g.ammo <= t && !(g.ammoWarn <= t)) { g.ammoWarn = t; feed(t === 60 ? `${g.name}: sixty rounds left.` : `${g.name}: twenty rounds left. Make them count.`); }
+  }
+  st.danger = worst ? { x: worst.x, z: worst.z, y: 2.2, label: worst.crewHp > 0 ? 'Gun in danger' : 'Silent gun' } : null;
+  return st.danger;
+}
+const gunNote = () => {
+  const g = mates.filter((m) => m.kind === 'gun' && !m.dead), silent = g.filter((m) => m.crewHp <= 0).length;
+  const shot = g.reduce((s, m) => s + (m.ammo !== undefined ? m.ammo : 0), 0), anyAmmo = g.some((m) => m.ammo !== undefined);
+  return `${g.length} gun${g.length === 1 ? '' : 's'}${silent ? ` (${silent} silent)` : ''}${anyAmmo ? ` · ${shot} shot` : ''}`;
+};
+// the army: exactly as it marched into Paris, and only what survives goes on
+const ARMY5 = () => [...Array(5).fill('gun'), ...Array(20).fill('cav'), ...Array(40).fill('gren')].map((kind) => ({ kind }));
+function raiseArmy(list, place) {
+  const by = { gun: [], cav: [], gren: [] };
+  for (const d of list) {
+    const m = createMate(mates.length, d.name || unitName(d.kind), 0, 0, 0, 1, d.kind);
+    if (d.name) unitCount[d.kind]++;
+    if (d.hp !== undefined) m.hp = d.hp;
+    if (d.kind === 'gun') { if (d.crewHp !== undefined) { m.crewHp = d.crewHp; setCrew(m, m.crewHp > 0); } if (d.ammo !== undefined) m.ammo = d.ammo; }
+    mates.push(m); by[d.kind].push(m);
+  }
+  place(by);
+}
+function post(m, x, z, fx, fz, order = 'hold') {
+  m.x = m.hx = x; m.z = m.hz = z; m.hl = 0; m.lvl = 0; m.dx = m.hfx = fx; m.dz = m.hfz = fz; m.order = order; m.yaw = Math.atan2(fx, fz);
+  collideCircle(m, m.kind === 'gun' ? 0.85 : m.kind === 'cav' ? 0.6 : 0.35); m.hx = m.x; m.hz = m.z; settle(m); m.y = m.gy; m._ox = m.x; m._oz = m.z;
+  m.mesh.position.set(m.x, m.y, m.z);
+}
+function placeArts(by) {
+  const gx = [[12, -14.5], [17, -15], [22, -16.5], [27, -15], [32, -14.5]];
+  by.gun.forEach((m, i) => post(m, gx[i % 5][0], gx[i % 5][1], 0, 1));
+  by.gren.forEach((m, i) => post(m, 12.5 + (i % 20) * 1.05, i < 20 ? -10.6 : -11.8, 0, 1));
+  by.cav.forEach((m, i) => post(m, 13 + (i % 10) * 2, i < 10 ? -20.5 : -23, 0, 1));
+}
+function placeColumn(by, x, z) {
+  // marching order for the walk up the Champs-Élysées: guns at the head, horse behind, the Guard last
+  [...by.gun, ...by.cav, ...by.gren].forEach((m, i) => post(m, x + ((i % 10) - 4.5) * 2.0, z + 3.5 + Math.floor(i / 10) * 1.9, 0, -1, 'follow'));
+}
+function placeArc(by) {
+  const C = PX.C;
+  const gp = [[0, 13], [13, 0], [-13, 0], [0, -13], [9.5, 9.5]];
+  by.gun.forEach((m, i) => { const [dx, dz] = gp[i % 5], l = Math.hypot(dx, dz); post(m, C.x + dx, C.z + dz, dx / l, dz / l); });
+  by.gren.forEach((m, i) => { const a = (i + 0.5) / by.gren.length * Math.PI * 2, r = 15.8; post(m, C.x + Math.sin(a) * r, C.z + Math.cos(a) * r, Math.sin(a), Math.cos(a)); });
+  by.cav.forEach((m, i) => post(m, C.x + ((i % 10) - 4.5) * 1.9, C.z + (i < 10 ? -9.5 : 9.5), 0, i < 10 ? -1 : 1));
+}
+const ARC_SIZES = [[150, 200], [150, 200], [200, 300], [200, 300], [300, 400], [300, 400], [400, 500], [400, 500], [500, 650], [500, 650],
+  [650, 800], [650, 800], [800, 950], [800, 950], [950, 1100], [950, 1100], [1100, 1300], [1100, 1300], [1500, 1500], [2000, 2200]];
+const ARTS_SIZES = [40, 55, 70, 85, 100, 120, 140, 160, 185, 220];
+function ch5ToEtoile() {
+  for (const z of zombies) scene.remove(z.mesh); zombies.length = 0; clearShells();
+  for (const m of mates) { if (m.dead) removeMate(m); }
+  const keep = mates.filter((m) => !m.dead); mates.length = 0; mates.push(...keep);
+  loadMap('etoile'); fieldCache.clear(); flowCell = -1;
+  Object.assign(player, { x: 0, z: 44, yaw: 0, pitch: -0.05, lvl: 0, _ox: 0, _oz: 44 });
+  const by = { gun: keep.filter((m) => m.kind === 'gun'), cav: keep.filter((m) => m.kind === 'cav'), gren: keep.filter((m) => m.kind === 'gren') };
+  placeColumn(by, 0, 44);
+}
+const CH5_STEPS = [
+  { title: 'Hold the Pont des Arts', desc: 'Ten waves. Nothing crosses the river.' },
+  { title: 'Fall back to the Pont Neuf', desc: 'The dead are behind you. Bring the army west along the quay.' },
+  { title: 'Hold the Pont Neuf', desc: 'Keep the bridgehead until the street north is clear.' },
+  { title: 'Through the streets', desc: 'North through the city to the Champs-Élysées.' },
+  { title: 'Up the Champs-Élysées', desc: 'Clear the avenue and reach the Arc de Triomphe.' },
+  { title: 'Prepare the last defence', desc: 'Place every gun and every man. Take as long as you need.' },
+  { title: 'The Last Stand', desc: 'Twenty waves at the Arc de Triomphe.' },
+  { title: 'Hold until relieved', desc: 'Drums on the Champs-Élysées.' },
+];
+const CH5_FNS = [
+  { // the Pont des Arts
+    enter(st, resumed) { if (resumed && story.ck && story.ck.step === 0) st.wave0 = story.ck.wave || 0; feed('The dead fill the Left Bank. Every gun on the bridge.'); },
+    update(st, dt) {
+      const W = { n: 10, from: st.wave0 || 0, first: 6, rest: 12, size: (w) => ARTS_SIZES[w - 1], cap: (w) => 80 + w * 6, scale: (w) => 2 + Math.floor(w / 3), pts: () => PX.south,
+        onClear: (w) => { if (w === 5) { CH.save(0); flashHint('Checkpoint reached.'); } } };
+      const r = runWaves(st, dt, W);
+      if (st.wave >= 10 && st.between && !st.fin) { st.fin = true; st.doneT = 2; banner('The bridge holds', 'Ten waves.'); }
+      const mark = gunWatch(st);
+      return { sub: st.between ? (st.wave >= 10 ? 'The bridge holds' : `Wave ${st.wave + 1} of 10 in ${r.wait}s · ${gunNote()}`) : `Wave ${st.wave} of 10 · ${(r.alive + st.toSpawn).toLocaleString('en')} still coming · ${gunNote()}`, mark };
+    },
+  },
+  { // the dead come from behind
+    enter(st) {
+      banner('Behind us!', 'They are coming down from the Louvre.'); sfx('bugle');
+      for (const m of mates) if (!m.dead) m.order = 'follow';
+      for (let i = 0; i < 70; i++) { const [x, z] = pick(PX.behind); spawnZombieAt(Math.random() < 0.3 ? 'runner' : 'shambler', x + rand(-3, 3), z + rand(-3, 3)); }
+      story.amb = { cap: crowdCap(90), every: 1.2, t: 4, burst: 3, runners: 0.3, pts: PX.behind };
+      feed('The whole army follows you. West along the quay to the Pont Neuf!');
+    },
+    update(st, dt) {
+      const N = PX.neuf, at = Math.hypot(player.x - N.x, player.z - (-15)) < 10;
+      const up = mates.filter((m) => !m.dead), near = up.filter((m) => Math.hypot(m.x - N.x, m.z + 15) < 22).length;
+      if (at) st.arr = (st.arr || 0) + dt;
+      if (at && (near >= up.length * 0.7 || st.arr > 45) && !st.fin) { st.fin = true; st.doneT = 1; }
+      return { sub: at ? `The army closes up: ${near} of ${up.length}` : 'West along the quay', mark: { x: N.x, z: -14, y: 3, label: 'Pont Neuf' } };
+    },
+  },
+  { // hold the Pont Neuf
+    enter(st) { st.left = 75; story.amb = { cap: crowdCap(110), every: 0.8, t: 1, burst: 3, runners: 0.32, pts: [...PX.behind, ...PX.neufS] }; feed('Turn the guns east along the quay and south across the bridge.'); },
+    update(st, dt) {
+      st.left -= dt;
+      if (st.left <= 0 && !st.fin) { st.fin = true; story.amb = null; st.doneT = 2; banner('The street is clear', 'North, through the city.'); }
+      return { sub: st.fin ? 'The street north is clear' : `Hold for ${Math.ceil(st.left)}s · ${gunNote()}`, mark: gunWatch(st) };
+    },
+  },
+  { // through the streets
+    enter(st) { for (const m of mates) if (!m.dead) m.order = 'follow'; story.amb = { cap: crowdCap(60), every: 1.4, t: 2, burst: 2, runners: 0.35, pts: PX.street }; },
+    update(st) {
+      if (player.z < -50 && !st.fin) { st.fin = true; ch5ToEtoile(); st.doneT = 0.3; }
+      return { sub: 'North up the street', mark: { x: -34, z: -52, y: 3, label: 'North' } };
+    },
+  },
+  { // up the Champs-Élysées
+    enter(st, resumed) {
+      if (!resumed) for (const m of mates) if (!m.dead) m.order = 'follow';
+      for (let i = 0; i < 45; i++) { const x = rand(-12, 12), z = rand(-4, 36); spawnZombieAt(Math.random() < 0.25 ? 'runner' : 'shambler', x, z, i < 30 ? { idle: { x, z } } : {}); }
+      story.amb = { cap: crowdCap(70), every: 1.6, t: 3, burst: 2, runners: 0.3, pts: [...PX.cross, ...PX.ave.slice(0, 3), ...PX.ave.slice(-3)] };
+      feed('The Arc is at the top of the avenue. Clear the way for the guns.');
+    },
+    update(st) {
+      if (Math.hypot(player.x - PX.C.x, player.z - PX.C.z) < 20 && !st.fin) { st.fin = true; st.doneT = 1.5; }
+      return { sub: 'Up the avenue', mark: { x: PX.C.x, z: PX.C.z + 9, y: 4, label: 'Arc de Triomphe' } };
+    },
+  },
+  { // deploy
+    enter(st) { ch5Deploy(); },
+    update(st) {
+      if (!game.deploy && !st.fin) { st.fin = true; st.doneT = 0.2; }
+      return { sub: 'Place your army, then Start wave', mark: null };
+    },
+  },
+  { // the twenty waves
+    enter(st, resumed) {
+      if (resumed && story.ck && story.ck.step === 6) { st.wave0 = story.ck.wave || 0; ch5Deploy(); st.deploying = true; }
+      else for (const g of mates) if (g.kind === 'gun' && !g.dead && g.ammo === undefined) g.ammo = 420;
+    },
+    update(st, dt) {
+      if (st.deploying) { if (game.deploy) return { sub: `Place your army, then Start wave ${st.wave0 + 1}`, mark: null }; st.deploying = false; }
+      const W = { n: 20, from: st.wave0 || 0, first: 4, rest: 18, size: (w) => { const [a, b] = ARC_SIZES[w - 1]; return Math.round(rand(a, b)); },
+        cap: (w) => 110 + w * 7, scale: (w) => 2 + Math.floor(w / 6),
+        pts: (w) => w >= 8 ? [...PX.ave, ...PX.cross, ...(w >= 12 ? PX.champs : [])] : PX.ave,
+        onWave: (w) => { if (w === 19) feed('Wave nineteen. Fifteen hundred of them.'); if (w === 20) { feed('The last wave. All of Paris is coming.'); chargeCry(0.4); } },
+        onClear: (w) => { if (w % 5 === 0 && w < 20) { CH.save(6); story.ck.wave = w; flashHint('Checkpoint reached.'); }
+          if (w === 10) { for (const g of mates) if (g.kind === 'gun' && !g.dead && g.ammo !== undefined) g.ammo += 30; feed('A caisson gets through from the Invalides: thirty rounds for every gun.'); } } };
+      const r = runWaves(st, dt, W);
+      if (st.wave >= 20 && st.between && !st.fin) { st.fin = true; st.doneT = 2; }
+      const mark = gunWatch(st), up = mates.filter((m) => !m.dead && m.kind !== 'gun').length;
+      return { sub: st.between ? (st.wave >= 20 ? 'Silence round the Arc' : `Wave ${st.wave + 1} of 20 in ${r.wait}s · ${up} men · ${gunNote()}`) : `Wave ${st.wave} of 20 · ${(r.alive + st.toSpawn).toLocaleString('en')} still coming · ${up} men · ${gunNote()}`, mark };
+    },
+  },
+  { // relief
+    enter(st) {
+      banner('Vive l’Empereur !', 'The Guard is coming up the Champs-Élysées.'); sfx('drum'); sfx('bugle');
+      st.relief = [];
+      for (let i = 0; i < 40; i++) {
+        const kind = i < 10 ? 'cav' : 'gren', x = ((i % 8) - 3.5) * 2.2, z = 50 + Math.floor(i / 8) * 1.8;
+        const m = createMate(mates.length, unitName(kind), x, z, 0, -1, kind); m.order = 'hold'; m.hx = x * 0.8; m.hz = -2 + Math.floor(i / 8) * 1.6; m.hfx = 0; m.hfz = -1; m.relief = true;
+        mates.push(m); st.relief.push(m);
+      }
+      st.t2 = 0;
+    },
+    update(st, dt) {
+      st.t2 += dt;
+      if (st.t2 > 14 && !st.fin && game.state === 'playing') { st.fin = true; ch5Ending(); }
+      return { sub: 'The relief marches up the avenue', mark: { x: 0, z: 30, y: 3, label: 'The Guard' } };
+    },
+  },
+];
+function ch5Deploy() {
+  const keep = mates.filter((m) => !m.dead);
+  placeArc({ gun: keep.filter((m) => m.kind === 'gun'), cav: keep.filter((m) => m.kind === 'cav'), gren: keep.filter((m) => m.kind === 'gren') });
+  for (const z of zombies) scene.remove(z.mesh); zombies.length = 0;
+  Object.assign(player, { x: PX.C.x, z: PX.C.z + 20, yaw: 0, _ox: PX.C.x, _oz: PX.C.z + 20 });
+  game.deploy = true; $('cmd-start').hidden = false;
+  enterCommand(); cmd.h = 44; cmd.fx = PX.C.x; cmd.fz = PX.C.z + 4; cmd.yaw = 0;
+  cmdMsg('Place your army round the Arc, then press Start wave.');
+}
+function ch5Ending() {
+  const standing = mates.filter((m) => !m.dead && !m.relief).length;
+  for (const z of zombies) if (!z.dead) { z.dead = true; z.deadT = 0; }
+  markChapterDone(5, { standing });
+  playEnding([
+    'At dawn the drums come up the Champs-Élysées: the last regiments of the Guard, marching in from the south.',
+    `Around the Arc the dead lie in drifts higher than the barricades. Of the army that held it, ${standing} still stand.`,
+    'Paris has survived. But Europe is still burning.',
+  ], [9, 6, 6], [11, 13, 20], [0, 10, -26], () => {
+    setDoneScreen({ eyebrow: 'Chapter V complete · The Last March', title: 'The Last Stand', lede: 'Paris has survived. But Europe is still burning.',
+      stats: [['Waves held', '20 of 20'], ['Army standing', `${standing} of 65`], ['Your kills', game.kills], ['Time', fmtTime(story.time)]] });
+  });
+}
+const CH5 = {
+  n: 5, roman: 'V', title: 'The Last Stand', key: 'c5', captain: false, who: 'Napoléon I', ready: true, map: 'seine',
+  blurb: 'Paris, 1815. Napoléon holds the bridges, then the Arc de Triomphe, for twenty waves.',
+  intro: {
+    eyebrow: 'Chapter V · Paris, 1815', button: 'To the bridges',
+    paras: ['What is left of the French army has come home. Five guns, twenty horse, forty men of the Guard, and the Emperor himself.',
+      'Across the Seine the Left Bank is full of the dead, and they are coming over the Pont des Arts. There will be no more reinforcements. Every man who falls stays fallen.'],
+    manualTitle: 'The last army',
+    manual: [['Tab', 'Command view. X selects everyone, V the cavalry'], ['6 · Charge here', 'Select cavalry, press 6, then click the ground: they ride through everything in the way'], ['Guns in danger', 'A warning and a marker when the dead reach a crew. A grenadier holding next to a silent gun takes it over, if the gun survives'], ['Shot', 'At the Arc every gun has a limited supply. It will run low'], ['Checkpoints', 'Every five waves, and at each new position']],
+  },
+  steps: CH5_STEPS, fns: CH5_FNS, ck: [0, 1, 4, 5],
+  ckPos: { 0: { x: 20, z: -17, yaw: Math.PI }, 1: { x: 20, z: -17, yaw: Math.PI }, 4: { x: 0, z: 44, yaw: 0 }, 5: { x: 0, z: -18, yaw: Math.PI }, 6: { x: 0, z: -18, yaw: Math.PI } },
+  dead: ['The Emperor has fallen', 'Paris falls with him.', 'over'],
+  failStats: () => [['Objective', `${story.step + 1} of 8`], ['Wave', story.st.wave ? `${story.st.wave}` : '—'], ['Your kills', game.kills], ['Army standing', mates.filter((m) => !m.dead).length]],
+  save(step) {
+    story.ck = { step, wave: story.st && story.st.wave || 0, time: story.time, gun: weapon.gun, sword: weapon.sword, carts: weapon.carts, bandages: player.bandages, kills: game.kills, heads: game.heads, gkills: game.guardKills,
+      army: mates.filter((m) => !m.dead && !m.relief).map((m) => ({ kind: m.kind, name: m.name, hp: m.hp, crewHp: m.crewHp, ammo: m.ammo, gun: m.gun, sword: m.sword })) };
+  },
+  start(ck) {
+    const step = ck ? ck.step : 0, arc = step >= 4;
+    loadMap(arc ? 'etoile' : 'seine'); resetCommon();
+    game.mode = 'story'; story.on = true; story.ck = ck; story.time = ck ? ck.time : 0; story.step = step; story.st = { t: 0 }; game.wave = 2;
+    const P = CH.ckPos[step];
+    Object.assign(player, { x: P.x, z: P.z, yaw: P.yaw, pitch: -0.05 });
+    if (ck) {
+      Object.assign(weapon, { gun: ck.gun, sword: ck.sword, carts: Math.max(ck.carts, 20), rounds: GUNS[ck.gun].cap });
+      player.bandages = Math.max(ck.bandages, 2); game.kills = ck.kills; game.heads = ck.heads; game.guardKills = ck.gkills;
+      buildGunModel(ck.gun); buildSwordModel(ck.sword);
+    }
+    const list = ck ? ck.army : ARMY5();
+    raiseArmy(list, step === 4 ? (by) => placeColumn(by, 0, 44) : arc ? placeArc : placeArts);
+    if (step === 1) for (const m of mates) m.order = 'follow';
+  },
+};
+
+CHAPTERS[4] = CH5;
 /* ---------------- Screens & input ---------------- */
 const SCREENS = ['scr-title', 'scr-pause', 'scr-over', 'scr-shop', 'scr-chapter', 'scr-done', 'scr-chest'];
 function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
@@ -5644,6 +6155,7 @@ cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('mousedown', (e) => {
   if (game.state !== 'playing') return;
   if (cmd.on) {
+    if (cmd.charging && e.button === 0 && cmdChargeAt(e.clientX, e.clientY)) return;
     if (e.button === 0) { cmd.lmb = true; cmd.sx = e.clientX; cmd.sy = e.clientY; drawSel(e.clientX, e.clientY); }
     else if (e.button === 2) { const g = groundAt(e.clientX, e.clientY); if (g) { cmd.rmb = true; cmd.gS = g; cmd.gE = g; cmd.preview = null; } }
     return;
@@ -5688,6 +6200,8 @@ window.addEventListener('keydown', (e) => {
   if (cmd.on) {
     const idx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
     if (idx >= 0) issueOrder(ORDER_KEYS[idx]);
+    else if (e.code === 'Digit6' && mates.some((m) => m.kind === 'cav' && !m.dead)) issueOrder('chargeAt');
+    else if (e.code === 'KeyV' && mates.some((m) => m.kind === 'cav' && !m.dead)) { for (const m of mates) m.sel = !m.dead && m.kind === 'cav'; cmdMsg('The cavalry is selected.'); }
     else if (e.code === 'KeyX') selectAll();
     else if (e.code === 'Escape') exitCommand();
     return;
@@ -5824,6 +6338,7 @@ cv.addEventListener('touchstart', (e) => {
     return;
   }
   const t = e.changedTouches[0];
+  if (cmd.charging && cmdChargeAt(t.clientX, t.clientY)) return;
   ct.one = { id: t.identifier, x: t.clientX, y: t.clientY };
   if (ct.mode === 'move') { const g = groundAt(t.clientX, t.clientY); if (g) { cmd.rmb = true; cmd.gS = g; cmd.gE = g; cmd.preview = null; } }
   else { cmd.lmb = true; cmd.sx = t.clientX; cmd.sy = t.clientY; drawSel(t.clientX, t.clientY); }
@@ -5932,6 +6447,7 @@ function frame(now) {
   updateTouchUI();
   updateParticles(dt);
   renderer.clear();
+  syncCrowd();
   renderer.render(scene, camera);
   if ((game.state === 'playing' || game.state === 'paused' || game.state === 'shop') && cmd.k < 0.05) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
 }
