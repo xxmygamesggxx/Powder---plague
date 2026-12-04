@@ -249,6 +249,37 @@ body.touch #cmd-touchmode { display: inline-block; }
 .doc-seal { font-size: 12px !important; text-transform: uppercase; letter-spacing: 0.16em; color: #7a6a52; }
 .doc-margin { font-style: italic; border-left: 3px solid #8a2a20; padding-left: 10px; color: #4a1712; }
 #doc-close { margin-top: 8px; }
+.loadout { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0 4px; max-width: 560px; }
+.loadout label { display: grid; gap: 3px; font-family: var(--f-mono, monospace); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--brass, #c9a253); }
+.loadout select { font: inherit; font-family: var(--f-body, Georgia, serif); font-size: 14px; letter-spacing: 0; text-transform: none; color: #ece3cc; background: rgba(20, 18, 16, 0.75); border: 1px solid rgba(201, 162, 83, 0.45); padding: 6px 4px; min-width: 0; }
+.loadout select:disabled { opacity: 0.6; }
+.lo-note { margin: 2px 0 8px; font-size: 13px; opacity: 0.75; max-width: 560px; }
+.walletrow { display: flex; align-items: center; gap: 12px; margin: 6px 0 12px; }
+.walletrow b { font-family: var(--f-mono, monospace); color: var(--brass, #c9a253); font-weight: 500; letter-spacing: 0.06em; }
+.btn.small { padding: 6px 14px; font-size: 15px; }
+.arm-tabs { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap; }
+.arm-tabs button { font: inherit; color: #ece3cc; background: transparent; border: 1px solid rgba(201, 162, 83, 0.4); padding: 6px 14px; cursor: pointer; }
+.arm-tabs button.on { background: var(--brass, #c9a253); color: #1a1612; }
+#arm-items em { font-style: italic; opacity: 0.8; padding: 0 8px; }
+.redeem { display: flex; gap: 8px; align-items: center; }
+.redeem input { font: inherit; font-size: 16px; padding: 7px 10px; background: rgba(20, 18, 16, 0.8); color: #ece3cc; border: 1px solid rgba(201, 162, 83, 0.5); width: 180px; }
+#hud-admin { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--sb, 0px) + 10px); z-index: 30; font: inherit; font-size: 13px; color: #ece3cc; background: rgba(90, 20, 18, 0.85); border: 1px solid #c9a253; padding: 5px 12px; cursor: pointer; }
+#hud-admin kbd { font-family: var(--f-mono, monospace); font-size: 10px; opacity: 0.75; }
+#admin { position: fixed; right: 12px; top: 60px; z-index: 45; width: 340px; max-width: calc(100vw - 24px); max-height: calc(100vh - 80px); overflow: auto; background: rgba(16, 14, 12, 0.94); color: #ece3cc; border: 1px solid #c9a253; padding: 10px 12px 12px; font-size: 13px; }
+#admin h3 { margin: 10px 0 5px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #c9a253; font-weight: 500; font-family: var(--f-mono, monospace); }
+.adm-head { display: flex; align-items: center; gap: 8px; }
+.adm-head b { font-size: 16px; }
+.adm-head span { flex: 1; font-size: 11px; opacity: 0.75; }
+#adm-close { font: inherit; font-size: 20px; line-height: 1; background: none; border: 0; color: #ece3cc; cursor: pointer; padding: 0 4px; }
+.adm-row { display: flex; gap: 10px; margin-top: 8px; }
+.adm-row label { display: grid; gap: 2px; font-size: 11px; opacity: 0.85; }
+.adm-row input { width: 80px; font: inherit; background: #1d1a17; color: #ece3cc; border: 1px solid #5a4a30; padding: 3px 6px; }
+.adm-grid { display: flex; flex-wrap: wrap; gap: 5px; }
+.adm-grid button { font: inherit; font-size: 12px; color: #ece3cc; background: #2a2420; border: 1px solid #5a4a30; padding: 5px 8px; cursor: pointer; }
+.adm-grid button:hover { border-color: #c9a253; }
+.adm-grid button.on { background: #c9a253; color: #1a1612; border-color: #c9a253; }
+.adm-speed span { align-self: center; font-size: 11px; opacity: 0.8; margin-right: 4px; }
+@media (max-width: 700px) { .loadout { grid-template-columns: repeat(2, minmax(0, 1fr)); } #admin { top: 50px; width: 300px; font-size: 12px; } }
 #objlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-family: var(--f-italic); font-style: italic; font-size: 15px; }
 #objlist li.done { color: rgba(234,223,196,.42); text-decoration: line-through; }
 #objlist li.now { color: var(--parchment); }
@@ -289,6 +320,25 @@ body.touch #cmd-touchmode { display: inline-block; }
 <div id="lowhp"></div>
 <div id="vignette"></div>
 <div id="selbox" hidden></div>
+<button type="button" id="hud-admin" hidden>Admin <kbd>F9</kbd></button>
+<div id="admin" hidden role="dialog" aria-label="Admin panel">
+  <div class="adm-head"><b>Admin</b><span id="adm-info"></span><button type="button" id="adm-close" aria-label="Close">×</button></div>
+  <div class="adm-row"><label>How many <input id="adm-n" type="number" min="1" max="500" value="10"></label><label>Distance <input id="adm-d" type="number" min="3" max="60" value="14"></label></div>
+  <h3>The dead</h3>
+  <div class="adm-grid"><button type="button" data-z="shambler">Shamblers</button><button type="button" data-z="runner">Runners</button><button type="button" data-z="cuirassier">Cuirassiers</button><button type="button" data-z="mixed">Mixed horde</button></div>
+  <h3>Soldiers</h3>
+  <div class="adm-grid"><button type="button" data-u="gren">Friendly infantry</button><button type="button" data-u="cav">Friendly cavalry</button><button type="button" data-u="gun">Friendly cannon</button><button type="button" data-z="soldier">Enemy soldiers</button></div>
+  <h3>Objects</h3>
+  <div class="adm-grid"><button type="button" data-o="crate">Crates</button><button type="button" data-o="barrel">Barrels</button><button type="button" data-o="barricade">Barricade</button><button type="button" data-o="wall">Stone wall</button><button type="button" data-o="cart">Ammunition cart</button><button type="button" data-o="tree">Tree</button><button type="button" data-o="house">House</button></div>
+  <h3>Cheats</h3>
+  <div class="adm-grid"><button type="button" data-t="god">God mode</button><button type="button" data-t="ammo">Endless ammunition</button><button type="button" data-t="onehit">One-hit kills</button><button type="button" data-t="freeze">Freeze the dead</button></div>
+  <div class="adm-grid" id="adm-auto-row"><button type="button" data-t="auto">Director spawning</button></div>
+  <div class="adm-grid adm-speed"><span>Speed</span><button type="button" data-speed="0.5">½×</button><button type="button" data-speed="1">1×</button><button type="button" data-speed="2">2×</button></div>
+  <h3>Actions</h3>
+  <div class="adm-grid"><button type="button" data-a="killall">Kill all</button><button type="button" data-a="clear">Clear the field</button><button type="button" data-a="heal">Heal everyone</button><button type="button" data-a="revive">Revive me</button><button type="button" data-a="wave" id="adm-wave">Next wave</button></div>
+  <h3>Progress</h3>
+  <div class="adm-grid"><button type="button" data-a="laurels">+5,000 laurels</button><button type="button" data-a="unlockall">Unlock all items</button><button type="button" data-a="chapters">Unlock all chapters</button></div>
+</div>
 <div id="cmd" hidden>
   <div class="cmd-top"><b>Command</b><span id="cmd-sel">0 selected</span> · time slowed<div id="cmd-msg"></div></div>
   <div class="cmd-help cmd-help-touch">Drag to select men · then tap a spot to march them, or drag to draw their ranks · two fingers pan, pinch and twist</div>
@@ -337,7 +387,7 @@ body.touch #cmd-touchmode { display: inline-block; }
     <div id="wave-sub"></div>
   </div>
   <div class="hud-tr">
-    <div class="tr-title">The Old Guard <b id="guard-count">10 standing</b></div>
+    <div class="tr-title"><span id="army-name">The Old Guard</span> <b id="guard-count">10 standing</b></div>
     <ol id="roster"></ol>
     <div id="feed"></div>
   </div>
@@ -366,7 +416,15 @@ body.touch #cmd-touchmode { display: inline-block; }
     <p class="eyebrow">Champagne · February 1814</p>
     <h1>Powder <span class="amp">&amp;</span> Plague</h1>
     <p class="lede">You are Napoléon, with ten grenadiers of the Old Guard and a countryside full of the walking dead. The Guard can fall. If the Emperor falls, it is over.</p>
-    <div class="modes" role="tablist" aria-label="Mode"><button type="button" class="mode" data-mode="story" role="tab">Story</button><button type="button" class="mode" data-mode="endless" role="tab">Endless</button><button type="button" class="mode" data-mode="siege" role="tab">Siege</button></div>
+    <div class="modes" role="tablist" aria-label="Mode"><button type="button" class="mode" data-mode="story" role="tab">Story</button><button type="button" class="mode" data-mode="endless" role="tab">Endless</button><button type="button" class="mode" data-mode="siege" role="tab">Siege</button><button type="button" class="mode" data-mode="sandbox" role="tab" id="mode-sandbox" hidden>Sandbox</button></div>
+    <div class="loadout">
+      <label>Nation<select id="lo-nation"></select></label>
+      <label>Class<select id="lo-class"></select></label>
+      <label>Uniform<select id="lo-skin"></select></label>
+      <label>Difficulty<select id="lo-diff"></select></label>
+    </div>
+    <p class="lo-note" id="lo-note"></p>
+    <p class="walletrow"><b id="wallet">0 laurels</b><button type="button" class="btn ghost small" id="btn-armoury">Armoury &amp; codes</button></p>
     <div id="pick" class="pick"></div>
     <button id="btn-start" class="btn" type="button">Take command</button><button id="btn-brief" class="btn ghost" type="button">Hear the briefing</button>
     <p class="meta" id="best">Needs a keyboard and mouse.</p>
@@ -384,9 +442,34 @@ body.touch #cmd-touchmode { display: inline-block; }
       <dt>Shift · Space · C</dt><dd>Run · jump · crouch</dd>
       <dt>E · H</dt><dd>Cartridges at the cart, or hold to search · bandage</dd>
       <dt>Esc</dt><dd>Halt</dd>
+      <dt>Laurels</dt><dd>Earned in every mode. Spend them in the Armoury on classes, uniforms, nations and maps</dd>
+      <dt>Tab · 6</dt><dd>With cavalry: select them, press 6, click the ground to charge</dd>
     </dl>
     <p class="drill">In command view, time slows. Drag a box to select grenadiers, right-click to send them, or hold the right button and drag to draw the ranks they will form. Orders: follow me, attack at will, bayonet charge, volley fire, hold position.</p>
     <p class="drill">Every fifth wave the quartermaster's wagon comes up. You and the Guard spend the francs earned from kills on better muskets and blades, and on new grenadiers to fill or grow the square (up to 20).</p>
+  </aside>
+</section>
+
+<section id="scr-armoury" class="screen shop" hidden>
+  <div>
+    <p class="eyebrow">Laurels are earned in every mode except the sandbox</p>
+    <h1>The Armoury</h1>
+    <p class="purse">Laurels: <b id="arm-purse">0</b></p>
+    <div class="arm-tabs" id="arm-tabs"><button type="button" data-tab="cls">Classes</button><button type="button" data-tab="skin">Uniforms</button><button type="button" data-tab="nat">Nations</button><button type="button" data-tab="map">Maps</button></div>
+    <div class="items" id="arm-items"></div>
+    <h2>Redeem a code</h2>
+    <p class="redeem"><input id="arm-code" type="text" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Code" aria-label="Code"><button type="button" class="btn small" id="arm-redeem">Redeem</button></p>
+    <p class="meta" id="arm-msg" role="status"></p>
+    <button type="button" class="btn ghost" id="arm-back">Back</button>
+  </div>
+  <aside class="manual">
+    <h2>How laurels are earned</h2>
+    <dl>
+      <dt>Every kill</dt><dd>One laurel; a headshot is worth more</dd>
+      <dt>Every wave held</dt><dd>Five laurels for each wave number</dd>
+      <dt>A chapter</dt><dd>A large reward the first time, a smaller one on replays</dd>
+      <dt>Difficulty</dt><dd>Recruit pays less, Veteran and Old Guard pay much more. Harder maps pay more too</dd>
+    </dl>
   </aside>
 </section>
 
@@ -525,6 +608,9 @@ if (!window.THREE) {
 }
 
 /* ---------------- Weapons ---------------- */
+// set by the loadout: the nation you play (null for France and the campaign), your class, and the difficulty
+let NAT = null, CLS = { hp: 0, speed: 1, reload: 1, melee: 1, band: 0, heal: 1 };
+const DF = { n: 1, hp: 1, dmg: 1, spd: 1, sense: 1, run: 0, reward: 1 };
 const GUNS = {
   musket:  { name: 'Charleville musket', short: 'Musket', price: 0,   dmg: 100, spread: 0.034, aimSpread: 0.007, reload: 1.0,  cap: 1, pellets: 1, pierce: 2, barrel: 1.0,  bayonet: true,  wood: 0x5b3a20, range: 28 },
   carbine: { name: 'Dragoon carbine',    short: 'Carbine', price: 150, dmg: 80,  spread: 0.04,  aimSpread: 0.012, reload: 0.62, cap: 1, pellets: 1, pierce: 1, barrel: 0.62, bayonet: false, wood: 0x6a4325, range: 22 },
@@ -571,6 +657,7 @@ let skyMat;
   });
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(300, 32, 16), m));
 }
+const sunDirN = new THREE.Vector3(0, 1, 0);
 const hemi = new THREE.HemisphereLight(0x939eae, 0x3b3226, 0.78); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffb57a, 0.85);
 sun.position.copy(sunDir).multiplyScalar(80);
@@ -608,8 +695,27 @@ function boxGeo(w, h, d) {
 }
 const world = new THREE.Group(); scene.add(world);
 const colliders = [];
-function addCollider(x, z, w, d, h, tag) { const c = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, tag: tag || null }; colliders.push(c); return c; }
-function removeCollider(c) { const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }
+let colVer = 0, colIdx = null, colIdxKey = -1, colStamp = 0; const COL_CELL = 8;
+function colIndex() {
+  const key = colVer * 100003 + colliders.length;
+  if (key === colIdxKey) return colIdx;
+  colIdxKey = key; colIdx = new Map();
+  for (const b of colliders) {
+    const i0 = Math.floor(b.x0 / COL_CELL), i1 = Math.floor(b.x1 / COL_CELL), j0 = Math.floor(b.z0 / COL_CELL), j1 = Math.floor(b.z1 / COL_CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = (i + 512) * 2048 + (j + 512); let L = colIdx.get(k); if (!L) colIdx.set(k, L = []); L.push(b); }
+  }
+  return colIdx;
+}
+const _near = [];
+function collidersIn(x0, z0, x1, z1) {
+  if (colliders.length < 250) return colliders;
+  const idx = colIndex(); _near.length = 0; colStamp++;
+  const i0 = Math.floor(x0 / COL_CELL), i1 = Math.floor(x1 / COL_CELL), j0 = Math.floor(z0 / COL_CELL), j1 = Math.floor(z1 / COL_CELL);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const L = idx.get((i + 512) * 2048 + (j + 512)); if (L) for (const b of L) if (b._st !== colStamp) { b._st = colStamp; _near.push(b); } }
+  return _near;
+}
+function addCollider(x, z, w, d, h, tag) { colVer++; const c = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, h, tag: tag || null }; colliders.push(c); return c; }
+function removeCollider(c) { colVer++; const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1); }
 function block(x, y, z, w, h, d, m, shadow = true, parent = world) {
   const me = new THREE.Mesh(boxGeo(w, h, d), m);
   me.position.set(x, y, z); me.castShadow = shadow; me.receiveShadow = true;
@@ -621,8 +727,38 @@ const mapGeos = [], mapMats = [], animated = [];
 function mg(g) { mapGeos.push(g); return g; }
 function mm(m) { mapMats.push(m); return m; }
 function addMesh(geo, m, x, y, z, shadow = true, parent = world) { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = shadow; me.receiveShadow = true; parent.add(me); return me; }
+function mergeStatic(tile = 48) {
+  world.updateMatrixWorld(true);
+  const groups = new Map(), drop = [], _p = new THREE.Vector3();
+  world.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.userData.dyn) return;
+    const m = o.material; if (Array.isArray(m) || m.transparent) return;
+    o.getWorldPosition(_p);
+    const key = m.uuid + (o.castShadow ? 's' : '') + ':' + Math.floor(_p.x / tile) + ',' + Math.floor(_p.z / tile);
+    let g = groups.get(key); if (!g) { g = { m, shadow: o.castShadow, list: [] }; groups.set(key, g); }
+    g.list.push(o); drop.push(o);
+  });
+  for (const o of drop) o.parent.remove(o);
+  for (const g of groups.values()) {
+    const parts = []; let total = 0;
+    for (const o of g.list) { const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(o.matrixWorld); parts.push(geo); total += geo.attributes.position.count; }
+    const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), uv = new Float32Array(total * 2); let off = 0;
+    for (const geo of parts) {
+      const n = geo.attributes.position.count;
+      pos.set(geo.attributes.position.array, off * 3);
+      if (geo.attributes.normal) nor.set(geo.attributes.normal.array, off * 3);
+      if (geo.attributes.uv) uv.set(geo.attributes.uv.array, off * 2);
+      off += n; geo.dispose();
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    bg.computeBoundingSphere();
+    const me = new THREE.Mesh(mg(bg), g.m); me.castShadow = g.shadow; me.receiveShadow = true; world.add(me);
+  }
+}
 function groundMesh(r, g, b) {
-  const gm = new THREE.Mesh(mg(new THREE.PlaneGeometry(260, 260)), mm(new THREE.MeshLambertMaterial({ map: makeTex(r, g, b, 40, 2600, 60) })));
+  const S = 2 * BOUND + 140;
+  const gm = new THREE.Mesh(mg(new THREE.PlaneGeometry(S, S)), mm(new THREE.MeshLambertMaterial({ map: makeTex(r, g, b, 40, 2600, Math.round(60 * S / 260)) })));
   gm.rotation.x = -Math.PI / 2; gm.receiveShadow = true; world.add(gm);
 }
 function strip(x0, z0, x1, z1, w, y = 0.011, col = [104, 88, 66]) {
@@ -930,8 +1066,15 @@ function buildRiver() {
 
 /* ---------------- Navigation ---------------- */
 // Two levels: the ground (0) and the tops of walls (1). Stairs (ramps) belong to both and join them.
-const GN = 132, G0 = -66, BOUND = 60, NN = GN * GN;
-const blocked = new Uint8Array(NN * 2), rampCell = new Uint8Array(NN), flow = new Float32Array(NN * 2), queue = new Int32Array(NN * 2);
+let GN = 132, G0 = -66, BOUND = 60, NN = GN * GN;
+let blocked = new Uint8Array(NN * 2), rampCell = new Uint8Array(NN), flow = new Float32Array(NN * 2), queue = new Int32Array(NN * 2);
+// the open-country maps are far bigger than the mission areas, so the grid is resized when a map loads
+function setGrid(bound) {
+  if (bound === BOUND) return;
+  BOUND = bound; GN = 2 * bound + 12; G0 = -GN / 2; NN = GN * GN;
+  blocked = new Uint8Array(NN * 2); rampCell = new Uint8Array(NN); flow = new Float32Array(NN * 2); queue = new Int32Array(NN * 2);
+  fieldCache.clear(); armyF = null; flowCell = -1;
+}
 const tops = [], ramps = [];
 let WALL_H = 4;
 // a rotated box collider (ang in radians, w along the box's own x)
@@ -939,7 +1082,7 @@ function addOBB(cx, cz, w, d, h, ang, tag, extra) {
   const c = Math.cos(ang), s = Math.sin(ang), hw = w / 2, hd = d / 2;
   const ex = Math.abs(c) * hw + Math.abs(s) * hd, ez = Math.abs(s) * hw + Math.abs(c) * hd;
   const col = Object.assign({ x0: cx - ex, x1: cx + ex, z0: cz - ez, z1: cz + ez, h, tag: tag || null, ob: { cx, cz, c, s, hw, hd } }, extra || {});
-  colliders.push(col); return col;
+  colVer++; colliders.push(col); return col;
 }
 const toLocal = (ob, x, z) => { const dx = x - ob.cx, dz = z - ob.cz; return [dx * ob.c + dz * ob.s, -dx * ob.s + dz * ob.c]; };
 function inOB(ob, x, z, pad) { const [lx, lz] = toLocal(ob, x, z); return Math.abs(lx) <= ob.hw + pad && Math.abs(lz) <= ob.hd + pad; }
@@ -1078,7 +1221,7 @@ function segHitsBox(x0, z0, x1, z1, bx0, bx1, bz0, bz1) {
 }
 // sight: ignore what can be fired over; high: the looker stands on a wall and sees over the fort's walls
 function clearLine(x0, z0, x1, z1, sight, high) {
-  for (const b of colliders) {
+  for (const b of collidersIn(Math.min(x0, x1) - 0.5, Math.min(z0, z1) - 0.5, Math.max(x0, x1) + 0.5, Math.max(z0, z1) + 0.5)) {
     if (sight && b.h < 1.2) continue;
     if (high && b.fort) continue;
     if (Math.max(x0, x1) < b.x0 - 0.3 || Math.min(x0, x1) > b.x1 + 0.3 || Math.max(z0, z1) < b.z0 - 0.3 || Math.min(z0, z1) > b.z1 + 0.3) continue;
@@ -1100,7 +1243,7 @@ function collideCircle(p, r) {
     p._ox = p.x; p._oz = p.z;
     return;
   }
-  for (const b of colliders) {
+  for (const b of collidersIn(p.x - r, p.z - r, p.x + r, p.z + r)) {
     if (b.lay === 1) continue;
     if (p.x < b.x0 - r || p.x > b.x1 + r || p.z < b.z0 - r || p.z > b.z1 + r) continue;
     if (b.ob) {
@@ -1692,6 +1835,7 @@ function syncCrowd() {
 const crowdCap = (want) => Math.min(want, TOUCH ? 110 : 250);
 
 function buildZombie(type) {
+  if (type === 'soldier') return buildEnemySoldier();
   const g = new THREE.Group(); g.rotation.order = 'YXZ'; zSlots = [];
   const skin = mat(pick([0x7f8b6c, 0x8a8f74, 0x6f7d63, 0x979580, 0x7a7466]));
   const coat = mat(type === 'cuirassier' ? 0x2c3442 : pick([0x3d4a3a, 0x6e2b26, 0x4b4535, 0x5c5b52, 0x5a2f3d, 0x7a6a4a]));
@@ -1729,9 +1873,14 @@ const SG = {
 };
 const MG = { stock: boxGeo(0.05, 0.1, 0.38), fore: new Map(), barrel: new Map(), bay: boxGeo(0.01, 0.025, 0.4), blade: new Map(), grip: boxGeo(0.03, 0.12, 0.03), guard: boxGeo(0.03, 0.02, 0.1) };
 function cachedGeo(map, key, make) { if (!map.has(key)) map.set(key, make()); return map.get(key); }
-function buildSoldier(coatCol) {
+function buildSoldier(coatCol, style) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const coat = mat(coatCol || 0x24356e), white = mat(0xe6e1d3), black = mat(0x15130f), red = mat(0xa3241f), skin = mat(pick([0xd8b08e, 0xc99f7e, 0xe0bc9a, 0xb98c6b]));
+  // a nation's colours: for the line by default, and for riders and gun crews by the colour they ask for
+  const N = style || NAT || null;
+  if (N && !style) coatCol = coatCol === 0x2f5a34 ? N.cav : coatCol === 0x2b3550 ? N.art : coatCol === undefined ? N.coat : coatCol;
+  else if (style) coatCol = style.coat;
+  const coat = mat(coatCol || 0x24356e), white = mat(N ? N.trousers : 0xe6e1d3), black = mat(0x15130f), red = mat(N ? N.facing : 0xa3241f), skin = mat(pick([0xd8b08e, 0xc99f7e, 0xe0bc9a, 0xb98c6b]));
+  const hat = N ? N.hat : 'bear';
   const legL = new THREE.Group(); legL.position.set(-0.13, 0.9, 0); g.add(legL);
   const legR = new THREE.Group(); legR.position.set(0.13, 0.9, 0); g.add(legR);
   for (const L of [legL, legR]) { part(SG.leg, white, 0, -0.44, 0, L); part(SG.gaiter, black, 0, -0.68, 0.01, L); }
@@ -1746,8 +1895,9 @@ function buildSoldier(coatCol) {
   part(SG.head, skin, 0, 0.16, 0, head);
   part(SG.eye, black, -0.07, 0.2, 0.152, head); part(SG.eye, black, 0.07, 0.2, 0.152, head);
   part(SG.mous, black, 0, 0.09, 0.155, head);
-  part(SG.bear, black, 0, 0.53, 0, head);
-  part(SG.plume, red, 0.17, 0.6, 0.02, head);
+  if (hat === 'bear') { part(SG.bear, black, 0, 0.53, 0, head); part(SG.plume, red, 0.17, 0.6, 0.02, head); }
+  else if (hat === 'helmet') { part(boxGeo(0.34, 0.22, 0.36), mat(0x2a1e14), 0, 0.42, 0, head); part(boxGeo(0.08, 0.16, 0.4), mat(N.plume || 0xd9ad48), 0, 0.58, 0, head); }
+  else { const tall = hat === 'kiver' ? 0.34 : hat === 'stovepipe' ? 0.3 : 0.26; part(boxGeo(0.32, tall, 0.32), black, 0, 0.32 + tall / 2, 0, head); part(boxGeo(0.34, 0.03, 0.12), black, 0, 0.33, 0.17, head); if (N.plume) part(SG.plume, mat(N.plume), 0, 0.42 + tall, 0.12, head); }
   const armL = new THREE.Group(); armL.position.set(-0.35, 0.64, 0); body.add(armL);
   const armR = new THREE.Group(); armR.position.set(0.35, 0.64, 0); body.add(armR);
   for (const A of [armL, armR]) { part(SG.arm, coat, 0, -0.3, 0, A); part(SG.cuff, red, 0, -0.56, 0, A); part(SG.hand, skin, 0, -0.66, 0, A); }
@@ -1812,6 +1962,8 @@ function createMate(slot, name, x, z, fx = 0, fz = -1, kind = 'gren') {
     dead: false, deadT: 0, phase: rand(0, 6), moving: 0, mesh, ring, mode: 'port', crewHp: kind === 'gun' ? 100 : 0,
     order: 'hold', hx: x, hz: z, hfx: fx, hfz: fz, vgroup: 0, volleyDelay: -1, chargeCd: 0, lunge: 0, sel: false,
     p: { gx: 0.06, gy: 0.32, gz: 0.24, grx: -1.05, gry: 0, grz: 0.45, aL: -1, aLz: 0.5, aR: -0.7 } };
+  if (NAT && kind === 'gren') m.gun = NAT.gun;
+  if (NAT && NAT.tr.hp) { m.hp = m.maxHp = Math.round(m.maxHp * NAT.tr.hp); }
   if (kind !== 'gun') { fillMateGun(mesh.userData.gun, m.gun); fillMateSword(mesh.userData.sword, m.sword); }
   mesh.position.set(x, 0, z); mesh.rotation.y = Math.atan2(fx, fz); scene.add(mesh);
   return m;
@@ -1920,7 +2072,7 @@ function feed(text) {
 }
 function startWave() {
   game.wave++; game.between = false;
-  game.toSpawn = game.mode === 'siege' ? 40 + game.wave * 16 : 10 + game.wave * 6; game.spawnT = 1;
+  game.toSpawn = Math.round((game.mode === 'siege' ? 40 + game.wave * 16 : 10 + game.wave * 6) * DF.n); game.spawnT = 1;
   const sub = game.wave === 3 ? 'Runners among them. Listen for the shriek.' : game.wave === 5 ? 'Armoured cuirassiers. Aim for the head.' : game.wave % 5 === 0 ? 'Hold until the wagon comes up' : 'Vive l’Empereur!';
   banner(`Wave ${game.wave}`, sub);
   sfx('drum');
@@ -1931,6 +2083,7 @@ function endWave() {
   game.between = true; game.inter = 18;
   player.bandages = Math.min(3, player.bandages + 1);
   player.gold += 30 * game.wave; game.score += 50 * game.wave;
+  earn(5 * game.wave, `wave ${game.wave} held`);
   for (const m of mates) if (!m.dead) { m.gold += 20 * game.wave; m.hp = Math.min(m.maxHp || 100, m.hp + 50); }
   if (game.mode === 'siege') siegeWaveEnd();
   if (game.wave % 5 === 0) { banner('Wave held', 'The quartermaster’s wagon is coming up'); game.shopPending = 2.6; sfx('fanfare'); }
@@ -1940,13 +2093,13 @@ function endWave() {
 function spawnZombieAt(type, x, z, opts = {}) {
   const w = Math.max(1, game.wave), def = TYPES[type], mesh = buildZombie(type);
   mesh.position.set(x, opts.rise ? -1.7 : 0, z); scene.add(mesh);
-  const zb = { type, def, mesh, x, z, hp: def.hp * (1 + (w - 1) * 0.07), speed: def.speed * rand(0.85, 1.15) * (1 + Math.min(w, 12) * 0.015),
+  const zb = { type, def, mesh, x, z, hp: def.hp * (1 + (w - 1) * 0.07) * DF.hp, speed: def.speed * rand(0.85, 1.15) * (1 + Math.min(w, 12) * 0.015) * DF.spd,
     state: 'walk', atk: 0, cd: 0, hitDone: false, stagger: 0, kbx: 0, kbz: 0, dead: false, deadT: 0, phase: rand(0, 6), dx: 0, dz: 1,
     groanT: rand(1, 6), losT: 0, los: false, tgt: null, tT: 0, y: 0, gy: 0, lvl: 0, climb: 0, as: null, idle: opts.idle || null, aggro: !opts.idle, rise: opts.rise ? 1.4 : 0, tag: opts.tag || null, wx: x, wz: z, wT: 0 };
   zombies.push(zb); return zb;
 }
 function spawnZombie() {
-  const w = game.wave, r = Math.random();
+  const w = game.wave, r = Math.random() - DF.run;
   const type = (w >= 5 && r < Math.min(0.05 + w * 0.012, 0.16)) ? 'cuirassier' : (w >= 3 && r < Math.min(0.12 + w * 0.035, 0.4)) ? 'runner' : 'shambler';
   const far = spawnPoints.filter(([x, z]) => Math.hypot(x - player.x, z - player.z) > 25);
   const [sx, sz] = pick(far.length ? far : spawnPoints);
@@ -2027,6 +2180,7 @@ function fire() {
 }
 function hurtZombie(z, dmg, dx, dz, head, src, by) {
   if (z.dead) return;
+  if (admin.onehit && !by) dmg = 1e6;
   if (!z.aggro) { wake(z); alertZombies(z.x, z.z, 9); }
   z.hp -= dmg;
   if (z.hp <= 0) { killZombie(z, head, src, by); return; }
@@ -2039,9 +2193,10 @@ function killZombie(z, head, src, by) {
   addCorpse(z);
   const gold = z.def.gold + (head ? 5 : 0);
   if (head) { z.mesh.userData.head.visible = false; bloodBurst(z.x, 1.8 * z.def.scale, z.z, 0, 0, 14); }
-  if (by) { by.gold += gold; by.kills++; game.guardKills++; return; }
+  if (by) { by.gold += gold; by.kills++; game.guardKills++; if (!by.isCiv) earnKill(false, 0.3); return; }
   game.kills++; game.score += z.def.score + (head ? 10 : 0); player.gold += gold;
   if (head) game.heads++;
+  earnKill(head, 1);
   const label = head ? (src === 'ball' ? 'Headshot' : 'Beheaded') : src === 'sword' ? 'Cut down' : src === 'bayonet' ? 'Run through' : 'Felled';
   showHit(`${label}  +${gold} F`);
 }
@@ -2097,7 +2252,7 @@ function switchTo(slot) {
 }
 function bandage() {
   if (busy() || player.bandages <= 0 || player.hp >= 100) return;
-  player.healT = 2.2; sfx('bandage');
+  player.healT = 2.2 / CLS.heal; sfx('bandage');
 }
 function interact() {
   if (!player.alive) return;
@@ -2109,7 +2264,7 @@ function interact() {
 let hintT = 0;
 function flashHint(t) { $('reload-hint').textContent = t; hintT = 2; }
 function damagePlayer(dmg, z) {
-  if (!player.alive) return;
+  if (!player.alive || admin.god) return;
   player.hp -= dmg; player.hurtFlash = 1; player.shake = 0.25; sfx('hurt');
   if (weapon.reloading && weapon.stageT > 0) { weapon.stageT = 0; flashHint('Knocked out of step.'); }
   if (player.healT > 0) { player.healT = 0; flashHint('Bandaging interrupted.'); }
@@ -2152,7 +2307,7 @@ function updatePlayer(dt) {
   p.crouch = !!(keys.KeyC || keys.ControlLeft);
   const wantSprint = ctl && (keys.ShiftLeft || keys.ShiftRight || touchIn.run);
   p.sprinting = wantSprint && f > 0 && p.st > 1 && !p.crouch && !weapon.aiming && p.healT <= 0;
-  let speed = p.crouch ? 2.2 : p.sprinting ? 6.5 : 4.2;
+  let speed = (p.crouch ? 2.2 : p.sprinting ? 6.5 : 4.2) * CLS.speed;
   if (p.carry) speed *= 0.75;
   if (weapon.aiming) speed *= 0.55;
   if (p.healT > 0) speed *= 0.5;
@@ -2171,7 +2326,7 @@ function updatePlayer(dt) {
   if (p.sprinting && wl > 0) { p.st -= 16 * dt; p.stIdle = 0; }
   else { p.stIdle += dt; if (p.stIdle > 0.9) p.st += 22 * dt; }
   p.st = clamp(p.st, 0, 100);
-  if (p.healT > 0) { p.healT -= dt; if (p.healT <= 0) { p.hp = Math.min(100, p.hp + 45); p.bandages--; flashHint('Wound bound.'); } }
+  if (p.healT > 0) { p.healT -= dt; if (p.healT <= 0) { p.hp = Math.min(p.maxHp || 100, p.hp + 45); p.bandages--; flashHint('Wound bound.'); } }
   p.hurtFlash = Math.max(0, p.hurtFlash - dt * 1.8);
   p.shake = Math.max(0, p.shake - dt);
 }
@@ -2195,7 +2350,7 @@ function updateWeapon(dt) {
 
   if (w.reloading) {
     const rate = (w.slot !== 'gun' || w.switchT > 0 || p.sprinting || p.y - p.gy > 0.05) ? 0 : p.moving > 0.2 ? 0.6 : 1;
-    if (w.thrustT <= 0 && w.shoveT <= 0) w.stageT += dt * rate;
+    if (w.thrustT <= 0 && w.shoveT <= 0) w.stageT += dt * rate / (CLS.reload * (NAT && NAT.tr.reload || 1));
     if (w.stageT >= stageDur(w.stage)) {
       w.stage++; w.stageT = 0; w.strokes = 0;
       if (w.stage >= STAGES.length) { w.reloading = false; w.rounds += w.loadAmt; sfx('click', 900, 0.22); }
@@ -2213,7 +2368,7 @@ function updateWeapon(dt) {
       for (const h of t) {
         const z = h.z; bloodBurst(z.x - h.nx * 0.3, 1.2 * z.def.scale, z.z - h.nz * 0.3, -h.nx, -h.nz, 7);
         z.stagger = z.type === 'cuirassier' ? 0.25 : 0.6; z.kbx += h.nx * 4; z.kbz += h.nz * 4; z.state = 'walk';
-        hurtZombie(z, z.type === 'cuirassier' ? 40 : 62, h.nx, h.nz, false, 'bayonet', null);
+        hurtZombie(z, (z.type === 'cuirassier' ? 40 : 62) * meleeK(), h.nx, h.nz, false, 'bayonet', null);
       }
     }
   }
@@ -2231,7 +2386,7 @@ function updateWeapon(dt) {
         bloodBurst(z.x - h.nx * 0.3, 1.3 * z.def.scale, z.z - h.nz * 0.3, -h.nx, -h.nz, 6);
         z.stagger = Math.max(z.stagger, heavy ? 0.15 : 0.35); z.kbx += h.nx * 2.2; z.kbz += h.nz * 2.2; z.state = 'walk';
         const head = Math.random() < 0.15;
-        hurtZombie(z, S.dmg * (heavy ? 0.6 : 1) * (head ? 1.8 : 1), h.nx, h.nz, head, 'sword', null);
+        hurtZombie(z, S.dmg * (heavy ? 0.6 : 1) * (head ? 1.8 : 1) * meleeK(), h.nx, h.nz, head, 'sword', null);
       }
     }
   }
@@ -2440,7 +2595,7 @@ function updateMates(dt) {
           const nx = (t.x - m.x) / (m.closeD || 1), nz = (t.z - m.z) / (m.closeD || 1);
           bloodBurst(t.x - nx * 0.3, 1.2, t.z - nz * 0.3, -nx, -nz, 6);
           t.stagger = Math.max(t.stagger, t.type === 'cuirassier' ? 0.25 : 0.6); t.kbx += nx * 4; t.kbz += nz * 4; t.state = 'walk';
-          hurtZombie(t, t.type === 'cuirassier' ? 40 : 75, nx, nz, false, 'bayonet', m);
+          hurtZombie(t, (t.type === 'cuirassier' ? 40 : 75) * mateMeleeK(m), nx, nz, false, 'bayonet', m);
           const { pan, d } = panFrom(m.x, m.z);
           if (d < 30) sfx('slash', pan, clamp(0.35 * (1 - d / 30), 0.03, 0.35));
         }
@@ -2456,7 +2611,7 @@ function updateMates(dt) {
       } else if (m.rounds === 0 || (m.rounds < G.cap && !m.target)) {
         mode = 'reload';
         m.reloadT += dt * (m.moving > 0.3 ? 0.6 : 1);
-        if (m.reloadT >= BASE_RELOAD * G.reload * 1.1) { m.rounds = G.cap; m.reloadT = 0; }
+        if (m.reloadT >= BASE_RELOAD * G.reload * 1.1 * (NAT && NAT.tr.reload || 1) * (CLS.aura && nearPlayer(m, 15) ? 0.85 : 1)) { m.rounds = G.cap; m.reloadT = 0; }
       } else if (m.target && !enRoute) {
         fx = m.target.x; fz = m.target.z;
         if (m.order === 'volley') {
@@ -2479,7 +2634,7 @@ function updateMates(dt) {
           const nx = (z.x - m.x) / (m.closeD || 1), nz = (z.z - m.z) / (m.closeD || 1);
           bloodBurst(z.x - nx * 0.3, 1.3, z.z - nz * 0.3, -nx, -nz, 5);
           z.stagger = Math.max(z.stagger, 0.3); z.kbx += nx * 2; z.kbz += nz * 2; z.state = 'walk';
-          hurtZombie(z, S.dmg * (z.type === 'cuirassier' ? 0.6 : 1), nx, nz, false, 'sword', m);
+          hurtZombie(z, S.dmg * (z.type === 'cuirassier' ? 0.6 : 1) * mateMeleeK(m), nx, nz, false, 'sword', m);
           const { pan, d } = panFrom(m.x, m.z);
           if (d < 25) sfx('slash', pan, clamp(0.35 * (1 - d / 25), 0.03, 0.35));
         }
@@ -2775,7 +2930,7 @@ function mateFire(m) {
     if (n > 0) { bloodBurst(z.x, 1.1, z.z, nx, nz, 4); hurtZombie(z, G.dmg * n * z.def.armor, nx, nz, false, 'ball', m); }
     return;
   }
-  const chance = clamp(1 - d * G.aimSpread * 2.5 - 0.08, 0.15, 0.95);
+  const chance = clamp((1 - d * G.aimSpread * 2.5 - 0.08) * (NAT && NAT.tr.acc || 1) * (CLS.aura && nearPlayer(m, 15) ? 1.15 : 1), 0.15, 0.97);
   if (Math.random() < chance) {
     const head = Math.random() < (G.rifle ? 0.35 : 0.18);
     bloodBurst(z.x, head ? 1.75 : 1.1, z.z, nx, nz, 5);
@@ -2836,7 +2991,7 @@ function updateZombies(dt) {
       if (z.losT <= 0) {
         z.losT = rand(0.3, 0.5);
         const t = pickTarget(z);
-        if (t) { const d = Math.hypot(t.x - z.x, t.z - z.z); if (d < 7 || (d < 18 && clearLine(z.x, z.z, t.x, t.z))) wake(z); }
+        if (t) { const d = Math.hypot(t.x - z.x, t.z - z.z); if (d < 7 * DF.sense || (d < 18 * DF.sense && clearLine(z.x, z.z, t.x, t.z))) wake(z); }
       }
       if (!z.aggro) {
         // shuffle about where it was left
@@ -2865,8 +3020,9 @@ function updateZombies(dt) {
     const sameLvl = !T || Math.abs((T === player ? p.gy : T.y || 0) - (z.y || 0)) < 1.3;
     let hold = false;
     z.cd -= dt;
+    if (z.def.ranged && T && z.state !== 'attack' && z.stagger <= 0 && sameLvl && enemyShoot(z, T, dist, dt)) hold = true;
     z.groanT -= dt;
-    if (z.groanT <= 0) {
+    if (z.groanT <= 0 && !z.def.ranged) {
       z.groanT = rand(3, 9);
       const { pan, d } = panFrom(z.x, z.z);
       if (d < 34 && groanCd <= 0) {
@@ -2887,7 +3043,7 @@ function updateZombies(dt) {
       u.armL.rotation.x = arm; u.armR.rotation.x = arm + 0.15; u.body.rotation.x = t < 1 ? -0.1 * t : 0.35;
       if (z.atk >= z.def.windup && !z.hitDone) {
         z.hitDone = true;
-        const dmg = z.def.dmg * (1 + (game.wave - 1) * 0.05);
+        const dmg = z.def.dmg * (1 + (game.wave - 1) * 0.05) * DF.dmg;
         if (z.onGate) { z.onGate = false; damageGate(dmg); }
         else if (T && sameLvl && dist < z.def.reach + 0.35 + ext) { if (T === player) { if (p.y - p.gy < 1.2) damagePlayer(dmg, z); } else if (T.isCiv) damageCiv(T, dmg); else if (T.isCarriage) damageCarriage(dmg); else damageMate(T, dmg); }
       }
@@ -2929,6 +3085,7 @@ function updateZombies(dt) {
         u.body.rotation.x = 0.16; u.body.rotation.z = Math.sin(z.phase) * 0.05; u.head.rotation.z = Math.sin(z.phase * 0.5) * 0.22;
       }
     }
+    if (z.def.ranged) { const ug = u.gun; if (z.aiming) { u.armL.rotation.set(-1.55, 0, 0.55); u.armR.rotation.x = -1.5; u.body.rotation.x = 0; ug.position.set(0.12, 0.6, 0.1); ug.rotation.set(0, 0, 0); } else { ug.position.set(0.06, 0.32, 0.24); ug.rotation.set(-1.05, 0, 0.45); u.armL.rotation.z = 0.5; } }
     const kd = Math.exp(-6 * dt); z.kbx *= kd; z.kbz *= kd;
     z.x += z.dx * moveSp * dt + z.kbx * dt; z.z += z.dz * moveSp * dt + z.kbz * dt;
     collideCircle(z, 0.38); settle(z);
@@ -2960,17 +3117,20 @@ function updateZombies(dt) {
   }
 }
 function updateWaves(dt) {
-  if (game.deploy) return;
+  if (game.deploy || game.mode === 'sandbox') return;
   if (game.between) {
     if (game.shopPending > 0) { game.shopPending -= dt; if (game.shopPending <= 0) { openShop(); return; } }
     game.inter -= dt;
     if (game.inter <= 0) startWave();
     return;
   }
-  const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+  const alive = zombies.reduce((n, z) => n + (z.dead || z.tag === 'roam' ? 0 : 1), 0);
   const siege = game.mode === 'siege', cap = siege ? Math.min(45 + game.wave * 5, 75) : Math.min(16 + game.wave * 3, 48);
-  game.spawnT -= dt;
-  if (game.toSpawn > 0 && game.spawnT <= 0 && alive < cap) { spawnZombie(); game.toSpawn--; game.spawnT = siege ? Math.max(0.12, 0.4 - game.wave * 0.02) : Math.max(0.2, 0.9 - game.wave * 0.05); }
+  if (DYN() && !siege) dynWave(dt, alive);
+  else {
+    game.spawnT -= dt;
+    if (game.toSpawn > 0 && game.spawnT <= 0 && alive < cap) { spawnZombie(); game.toSpawn--; game.spawnT = siege ? Math.max(0.12, 0.4 - game.wave * 0.02) : Math.max(0.2, 0.9 - game.wave * 0.05); }
+  }
   if (game.toSpawn === 0 && alive === 0) endWave();
 }
 
@@ -2979,7 +3139,7 @@ let shopLog = [];
 function aiShop(m) {
   if (m.kind !== 'gren') return;
   const bought = [];
-  const gi = GUN_RANK.indexOf(m.gun);
+  const gi = Math.max(0, GUN_RANK.indexOf(m.gun));
   // some grenadiers fancy a blunderbuss, most save for something better
   const order = GUN_RANK.slice(gi + 1).reverse();
   for (const k of order) {
@@ -3081,12 +3241,13 @@ function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).text
 let rosterT = 0;
 function updateHUD(dt) {
   const p = player, w = weapon, G = GUNS[w.gun];
-  $('hp-fill').style.transform = `scaleX(${p.hp / 100})`; setText('hp-num', String(Math.ceil(p.hp)));
+  $('hp-fill').style.transform = `scaleX(${Math.min(1, p.hp / (p.maxHp || 100))})`; setText('hp-num', String(Math.ceil(p.hp)));
   $('st-fill').style.transform = `scaleX(${p.st / 100})`; setText('st-num', String(Math.floor(p.st)));
   setText('bandages', p.healT > 0 ? 'Binding the wound…' : `${p.bandages} bandage${p.bandages === 1 ? '' : 's'}  ·  H to bind`);
   setText('kills', String(game.kills)); setText('heads', String(game.heads)); setText('gold', String(p.gold));
   if (story.on) { setText('wave-label', CH.steps[story.step].title); setText('wave-sub', story.sub); }
   else if (game.deploy) { setText('wave-label', 'Deployment'); setText('wave-sub', TOUCH ? 'Place your men · Start wave when ready' : 'Place your men · Enter or Start wave when ready'); }
+  else if (game.mode === 'sandbox') { setText('wave-label', 'Sandbox'); setText('wave-sub', profile.admin ? (TOUCH ? 'Admin button: spawn anything' : 'F9: the admin panel') : ''); }
   else if (game.between) { setText('wave-label', game.wave ? `Wave ${game.wave} held` : 'Form square'); setText('wave-sub', `Next wave in ${Math.ceil(Math.max(0, game.inter))}s`); }
   else { const left = game.toSpawn + zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0); setText('wave-label', `Wave ${game.wave}`); setText('wave-sub', `${left} still walking` + (FORT ? (FORT.gate.broken ? ' · the gate is down' : ` · gate ${Math.ceil(FORT.gate.hp / FORT.gate.max * 100)}%`) : '')); }
   setText('slot-1', `1 · ${G.short}`); setText('slot-2', `2 · ${SWORDS[w.sword].short}`);
@@ -4055,7 +4216,8 @@ function setAtmos(a) {
   scene.fog.color.setHex(a.fog); scene.fog.near = a.near; scene.fog.far = a.far; scene.background.setHex(a.fog);
   skyMat.uniforms.top.value.setHex(a.top); skyMat.uniforms.hor.value.setHex(a.fog); skyMat.uniforms.sun.value.setHex(a.glow); skyMat.uniforms.sd.value.set(...a.glowDir).normalize();
   hemi.color.setHex(a.hemiSky); hemi.groundColor.setHex(a.hemiGround); hemi.intensity = a.hemi;
-  sun.color.setHex(a.sunCol); sun.intensity = a.sun; sun.position.set(...a.dir).normalize().multiplyScalar(80);
+  sun.color.setHex(a.sunCol); sun.intensity = a.sun; sun.position.set(...a.dir).normalize().multiplyScalar(80); sunDirN.set(...a.dir).normalize();
+  sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
 }
 const MAPS = {
   village: { name: 'Village on the Marne', blurb: 'Lanes and cottages round a well, the church to the north. They come up every road.', build: buildVillage, atmos: 'dusk', start: [0, 6, 0], view: [0, 6, 16, 5] },
@@ -4078,7 +4240,7 @@ function loadMap(id) {
   colliders.length = 0; spawnPoints.length = 0; fires.length = 0; animated.length = 0;
   cartPos.x = cartPos.z = 9999; SB = null; FORT = null; SX = null; SC = null; SE = null; PX = null; hideCarriage(); clearShells();
   tops.length = 0; ramps.length = 0; WALL_H = 4;
-  curMap = id; mapDef = MAPS[id];
+  curMap = id; mapDef = MAPS[id]; setGrid(mapDef.bound || 60); colVer++;
   mapDef.build(); setAtmos(ATMOS[mapDef.atmos]); rebuildNav();
 }
 const bestKey = (id) => id === 'village' ? 'pp-best-wave' : 'pp-best-wave-' + id;
@@ -4100,24 +4262,31 @@ function renderPick() {
   } else if (titleSel.mode === 'siege') {
     const M = MAPS.fort, b = bestFor('fort');
     el.innerHTML = `<button type="button" class="pick-item on" data-siege="1"><b>${M.name}</b><span>${M.blurb} You raise the army from a war chest of 10,000 francs.</span><em>${b ? 'Furthest stand: wave ' + b : 'Not yet held'}</em></button>`;
+  } else if (titleSel.mode === 'sandbox') {
+    const ids = [...ENDLESS_MAPS, 'fort', 'burning', 'saxony', 'coast', 'england', 'seine', 'etoile'];
+    if (!titleSel.sbmap || !MAPS[titleSel.sbmap]) titleSel.sbmap = 'village';
+    el.innerHTML = '<p class="campaign">Sandbox · any map, no waves, everything from the admin panel</p>' + ids.map((id) => `<button type="button" class="pick-item${id === titleSel.sbmap ? ' on' : ''}" data-sbmap="${id}"><b>${MAPS[id].name}</b><span>${MAPS[id].big ? 'Open country, ' + (MAP_RATING[id] || {}).label + '.' : MAPS[id].story ? 'A campaign map.' : (MAPS[id].blurb || '')}</span></button>`).join('');
   } else {
-    el.innerHTML = ENDLESS_MAPS.map((id) => { const M = MAPS[id], b = bestFor(id); return `<button type="button" class="pick-item${id === titleSel.map ? ' on' : ''}" data-map="${id}"><b>${M.name}</b><span>${M.blurb}</span><em>${b ? 'Furthest stand: wave ' + b : 'Not yet held'}</em></button>`; }).join('');
+    el.innerHTML = ENDLESS_MAPS.map((id) => { const M = MAPS[id], b = bestFor(id), lock = MAP_PRICE[id] && !owns('map', id), R = MAP_RATING[id]; if (lock) return `<button type="button" class="pick-item${id === titleSel.map ? ' on' : ''}" data-map="${id}"><b>${M.name}</b><span>${M.blurb}</span><em>Locked · ${MAP_PRICE[id]} laurels in the Armoury · ${R.label}</em></button>`; return `<button type="button" class="pick-item${id === titleSel.map ? ' on' : ''}" data-map="${id}"><b>${M.name}</b><span>${M.blurb}</span><em>${b ? 'Furthest stand: wave ' + b : 'Not yet held'}</em></button>`; }).join('');
   }
   $('btn-brief').hidden = titleSel.mode !== 'endless';
-  $('btn-start').textContent = titleSel.mode === 'story' ? 'Begin the chapter' : 'Open the war chest';
+  $('btn-start').textContent = titleSel.mode === 'story' ? 'Begin the chapter' : titleSel.mode === 'sandbox' ? 'Enter the sandbox' : (MAP_PRICE[titleSel.map] && !owns('map', titleSel.map) && titleSel.mode === 'endless') ? 'Unlock in the Armoury' : 'Open the war chest';
   $('btn-start').disabled = titleSel.mode === 'story' && !(CHAPTERS[titleSel.ch - 1].ready && chapterOpen(titleSel.ch));
 }
 function applyTitleSel() {
-  const id = titleSel.mode === 'story' ? CHAPTERS[titleSel.ch - 1].map : titleSel.mode === 'siege' ? 'fort' : titleSel.map;
+  if (titleSel.mode === 'sandbox' && !profile.admin) titleSel.mode = 'endless';
+  setNation(titleSel.mode === 'story' ? null : profile.sel.nat); applyLook(titleSel.mode === 'story');
+  const id = titleSel.mode === 'story' ? CHAPTERS[titleSel.ch - 1].map : titleSel.mode === 'siege' ? 'fort' : titleSel.mode === 'sandbox' ? (MAPS[titleSel.sbmap] && !MAPS[titleSel.sbmap].big ? titleSel.sbmap : 'village') : (MAPS[titleSel.map].big ? 'village' : titleSel.map);
   if (curMap !== id) loadMap(id);
   game.mode = titleSel.mode; story.on = false; hideCarriage();
   resetGame(); game.state = 'title';
-  renderPick();
+  renderPick(); renderLoadout(); renderModes();
   try { localStorage.setItem('pp-title', JSON.stringify(titleSel)); } catch (e) { /* storage blocked */ }
 }
 $('scr-title').addEventListener('click', (e) => {
   const m = e.target.closest('.mode'); if (m) { titleSel.mode = m.dataset.mode; applyTitleSel(); return; }
   const p = e.target.closest('.pick-item[data-map]'); if (p) { titleSel.map = p.dataset.map; applyTitleSel(); return; }
+  const sb = e.target.closest('.pick-item[data-sbmap]'); if (sb) { titleSel.sbmap = sb.dataset.sbmap; applyTitleSel(); return; }
   const c = e.target.closest('.pick-item[data-ch]'); if (c && !c.disabled) { titleSel.ch = +c.dataset.ch; applyTitleSel(); }
 });
 function updateObjMark() {
@@ -4149,6 +4318,10 @@ const unitCount = { gren: 0, cav: 0, gun: 0 };
 function unitName(kind) {
   const n = unitCount[kind]++;
   if (kind === 'gun') return `Gun no. ${n + 1}`;
+  if (NAT && NAT.names) {
+    if (kind === 'cav') return `${NAT.cavName} ${NAT.cavNames[n % NAT.cavNames.length]}${n >= NAT.cavNames.length ? ' II' : ''}`;
+    return n < NAT.names.length ? NAT.names[n] : NAT.spare[(n - NAT.names.length) % NAT.spare.length];
+  }
   if (kind === 'cav') return CAV_NAMES[n % CAV_NAMES.length] + (n >= CAV_NAMES.length ? ' the younger' : '');
   return n < MATE_NAMES.length ? MATE_NAMES[n] : SPARE_NAMES[(n - MATE_NAMES.length) % SPARE_NAMES.length];
 }
@@ -4314,7 +4487,7 @@ function updateCannonUnit(m, dt, P, followers) {
     m.target = best;
   }
   if (m.target && m.target.dead) m.target = null;
-  if (m.rounds <= 0) { m.reloadT += dt * (m.speedS > 0.2 ? 0.4 : 1); if (m.reloadT >= 7) { m.rounds = 1; m.reloadT = 0; } }
+  if (m.rounds <= 0) { m.reloadT += dt * (m.speedS > 0.2 ? 0.4 : 1); if (m.reloadT >= 7 * (NAT && NAT.tr.gunReload || 1)) { m.rounds = 1; m.reloadT = 0; } }
   const dest = orderDest(m, P, followers);
   let sp = 0, mvx = 0, mvz = 0;
   if (dest) {
@@ -4379,7 +4552,7 @@ function explode(x, y, z, by) {
     const nx = (zb.x - x) / (d || 1), nz = (zb.z - z) / (d || 1), f = 1 - (d / R) * 0.7;
     zb.stagger = Math.max(zb.stagger, 0.8); zb.kbx += nx * 7 * f; zb.kbz += nz * 7 * f;
     bloodBurst(zb.x, 1.0 + (zb.y || 0), zb.z, nx, nz, 5);
-    hurtZombie(zb, 280 * f, nx, nz, false, 'ball', by && !by.dead ? by : null);
+    hurtZombie(zb, 280 * f * (NAT && NAT.tr.gunDmg || 1), nx, nz, false, 'ball', by && !by.dead ? by : null);
   }
   for (let i = 0; i < 16; i++) emit('dust', x + rand(-1.5, 1.5), y + rand(0, 1), z + rand(-1.5, 1.5), rand(-3, 3), rand(1.5, 5), rand(-3, 3), rand(0.8, 1.6), 0.4, 2.2, 0x6a5a44, 0.85);
   emit('flash', x, y + 0.6, z, 0, 0, 0, 0.14, 1.6, 3.2, 0xffb060, 1);
@@ -4629,14 +4802,14 @@ let CH = null;
 const CHAPTERS = [];
 function chapterSave() { try { return JSON.parse(localStorage.getItem('pp-story') || 'null') || {}; } catch (e) { return {}; } }
 function chapterDone(n) { const s = chapterSave(); return !!(s[`ch${n}`] && s[`ch${n}`].done); }
-function markChapterDone(n, extra) { const s = chapterSave(); s[`ch${n}`] = Object.assign({ done: true }, extra || {}); try { localStorage.setItem('pp-story', JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
-const chapterOpen = (n) => n === 1 || chapterDone(n - 1);
+function markChapterDone(n, extra) { const s = chapterSave(); earn(s[`ch${n}`] && s[`ch${n}`].done ? 80 + 20 * n : 300 + 100 * n, `Chapter ${['I', 'II', 'III', 'IV', 'V'][n - 1]} complete`); s[`ch${n}`] = Object.assign({ done: true }, extra || {}); try { localStorage.setItem('pp-story', JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
+const chapterOpen = (n) => n === 1 || chapterDone(n - 1) || !!profile.allCh;
 function setDoneScreen(o) {
   $('d-eyebrow').textContent = o.eyebrow; $('d-title').textContent = o.title; $('d-lede').textContent = o.lede;
   o.stats.forEach(([l, v], i) => { $('d-l' + (i + 1)).textContent = l; $(['d-saved', 'd-guard', 'd-kills', 'd-time'][i]).textContent = String(v); });
   const next = CHAPTERS[CH.n];
   $('btn-done-next').hidden = !next || !next.ready;
-  $('d-meta').textContent = next ? (next.ready ? `Next: Chapter ${next.roman} · ${next.title}` : `Chapter ${next.roman} is in preparation.`) : 'The campaign is over.';
+  $('d-meta').textContent = (game.earned ? `${game.earned.toLocaleString('en')} laurels earned. ` : '') + (next ? (next.ready ? `Next: Chapter ${next.roman} · ${next.title}` : `Chapter ${next.roman} is in preparation.`) : 'The campaign is over.');
 }
 const fmtTime = (t) => { const s = Math.floor(t); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 function fillChapterIntro() {
@@ -4650,7 +4823,9 @@ function fillChapterIntro() {
 }
 function startChapter(n, ck) {
   CH = CHAPTERS[n - 1];
+  setNation(null);
   CH.start(ck);
+  setDifficulty('story'); applyClass(true); applyLook(true); game.earned = 0;
   fillChapterIntro();
 }
 // a short scene of captions over a moving camera, used to close chapters II to V
@@ -6073,8 +6248,511 @@ const CH5 = {
 };
 
 CHAPTERS[4] = CH5;
+
+/* ---------------- Progression: laurels, the armoury, nations, classes, uniforms, difficulty ---------------- */
+// Laurels are earned in every mode except the sandbox and kept between games. Francs stay what they were: a purse for one run.
+const PROFILE_KEY = 'pp-profile';
+const profile = (() => {
+  const base = { laurels: 0, owned: { cls: ['fusilier'], skin: ['campaign'], nat: ['france'], map: [] }, sel: { cls: 'fusilier', skin: 'campaign', nat: 'france', diff: 'soldier' }, admin: false, codes: [] };
+  try { const s = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'); if (s) { Object.assign(base, s); base.owned = Object.assign({ cls: [], skin: [], nat: [], map: [] }, s.owned); base.sel = Object.assign({ cls: 'fusilier', skin: 'campaign', nat: 'france', diff: 'soldier' }, s.sel); } } catch (e) { /* storage blocked */ }
+  for (const [k, v] of [['cls', 'fusilier'], ['skin', 'campaign'], ['nat', 'france']]) if (!base.owned[k].includes(v)) base.owned[k].push(v);
+  return base;
+})();
+function saveProfile() { try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) { /* storage blocked */ } }
+const owns = (kind, id) => profile.owned[kind].includes(id);
+
+const NATIONS = {
+  france: { name: 'France', army: 'The Old Guard', leader: 'Napoléon I', price: 0, coat: 0x24356e, facing: 0xa3241f, trousers: 0xe6e1d3, hat: 'bear', plume: 0xa3241f, cav: 0x2f5a34, art: 0x2b3550, gun: 'musket', leaderCoat: null, sleeve: 0x24493a,
+    trait: 'Élan: the Guard charges faster and hits harder with the bayonet.', tr: { charge: 1.3 }, blurb: 'The Old Guard in bearskins. Masters of the bayonet charge.' },
+  britain: { name: 'Britain', army: 'The Foot Guards', leader: 'The Duke of Wellington', price: 600, coat: 0xb3261e, facing: 0x22305e, trousers: 0xcfc8b6, hat: 'stovepipe', plume: 0xe6e1d3, cav: 0x23305a, art: 0x23305a, gun: 'brownbess', leaderCoat: 0x1c2433, sleeve: 0xb3261e,
+    trait: 'Firepower: muskets are more accurate in the line.', tr: { acc: 1.25 }, blurb: 'Redcoats with the Brown Bess. The steadiest musketry in Europe.',
+    names: ['Sgt. Hollis', 'Cpl. Barnes', 'Pte. Cooper', 'Pte. Walsh', 'Pte. Fletcher', 'Pte. Dawson', 'Pte. Hughes', 'Pte. Baker', 'Pte. Riley', 'Pte. Grant'], spare: ['Pte. Turner', 'Pte. Shaw', 'Pte. Ellis', 'Pte. Price', 'Pte. Murphy', 'Pte. Webb', 'Pte. Hale', 'Pte. Lloyd', 'Pte. Brennan', 'Pte. Moss'], cavName: 'Trooper', cavNames: ['Ward', 'Kemp', 'Ashby', 'Doyle', 'Pike', 'Rowe', 'Nash', 'Quinn'] },
+  prussia: { name: 'Prussia', army: 'The Prussian Guard', leader: 'Field Marshal Blücher', price: 800, coat: 0x1d2740, facing: 0xa3241f, trousers: 0x5e6266, hat: 'shako', plume: null, cav: 0x6f8fb8, art: 0x1d2740, gun: 'potsdam', leaderCoat: 0x1d2740, sleeve: 0x1d2740,
+    trait: 'Drill: the whole army loads faster.', tr: { reload: 0.85 }, blurb: 'Dark blue coats and grey trousers. Relentless drill.',
+    names: ['Feldwebel Krüger', 'Gefreiter Hoffmann', 'Musketier Becker', 'Musketier Wolf', 'Musketier Schulz', 'Musketier Braun', 'Musketier Lange', 'Musketier Vogel', 'Musketier Keller', 'Musketier Roth'], spare: ['Musketier Busch', 'Musketier Frank', 'Musketier Haas', 'Musketier Jung', 'Musketier Kraus', 'Musketier Lorenz', 'Musketier Peters', 'Musketier Sauer', 'Musketier Ziegler', 'Musketier Otto'], cavName: 'Dragoner', cavNames: ['Brandt', 'Arnold', 'Kuhn', 'Seidel', 'Pohl', 'Dietz', 'Engel', 'Graf'] },
+  russia: { name: 'Russia', army: 'The Tsar’s Guard', leader: 'Prince Kutuzov', price: 800, coat: 0x23402b, facing: 0xa3241f, trousers: 0xe6e1d3, hat: 'kiver', plume: 0x15130f, cav: 0x26355e, art: 0x1f2a22, gun: 'tula', leaderCoat: 0x23402b, sleeve: 0x23402b,
+    trait: 'Endurance: soldiers are tougher and fight harder hand to hand.', tr: { hp: 1.2, melee: 1.2 }, blurb: 'Dark green coats and tall kivers. Hard to kill.',
+    names: ['Sgt. Ivanov', 'Cpl. Petrov', 'Pvt. Sokolov', 'Pvt. Volkov', 'Pvt. Morozov', 'Pvt. Lebedev', 'Pvt. Kozlov', 'Pvt. Novikov', 'Pvt. Pavlov', 'Pvt. Orlov'], spare: ['Pvt. Belov', 'Pvt. Frolov', 'Pvt. Gusev', 'Pvt. Zaitsev', 'Pvt. Medvedev', 'Pvt. Egorov', 'Pvt. Titov', 'Pvt. Kiselev', 'Pvt. Romanov', 'Pvt. Fedorov'], cavName: 'Cossack', cavNames: ['Platov', 'Denisov', 'Ilyin', 'Krylov', 'Markov', 'Sidorov', 'Yakovlev', 'Zotov'] },
+  austria: { name: 'Austria', army: 'The Grenadier Corps', leader: 'Archduke Charles', price: 1000, coat: 0xe4e0d2, facing: 0x8a1f36, trousers: 0x8fa6c2, hat: 'helmet', plume: 0xd9ad48, cav: 0xe4e0d2, art: 0x6b5a40, gun: 'austrian', leaderCoat: 0xe4e0d2, sleeve: 0xe4e0d2,
+    trait: 'Artillery: guns load faster and their shot hits harder.', tr: { gunReload: 0.75, gunDmg: 1.25 }, blurb: 'White coats and crested helmets, and the best gunners of the age.',
+    names: ['Feldwebel Gruber', 'Korporal Huber', 'Gemeiner Wagner', 'Gemeiner Bauer', 'Gemeiner Pichler', 'Gemeiner Moser', 'Gemeiner Steiner', 'Gemeiner Hofer', 'Gemeiner Leitner', 'Gemeiner Egger'], spare: ['Gemeiner Berger', 'Gemeiner Fuchs', 'Gemeiner Holzer', 'Gemeiner Mayr', 'Gemeiner Reiter', 'Gemeiner Unger', 'Gemeiner Winkler', 'Gemeiner Zach', 'Gemeiner Brunner', 'Gemeiner Strobl'], cavName: 'Kürassier', cavNames: ['Auer', 'Binder', 'Ebner', 'Haider', 'Lechner', 'Pirker', 'Rainer', 'Sommer'] },
+};
+// each nation's musket, built on the Charleville so the models and the drill still work
+Object.assign(GUNS, {
+  brownbess: Object.assign({}, GUNS.musket, { name: 'Brown Bess', short: 'Brown Bess', dmg: 108, spread: 0.036, aimSpread: 0.0075, wood: 0x5a3a22 }),
+  potsdam: Object.assign({}, GUNS.musket, { name: 'Potsdam musket', short: 'Potsdam', dmg: 96, reload: 0.92, wood: 0x4a3020 }),
+  tula: Object.assign({}, GUNS.musket, { name: 'Tula 1808 musket', short: 'Tula', dmg: 102, spread: 0.038, wood: 0x3f2a1a }),
+  austrian: Object.assign({}, GUNS.musket, { name: 'Austrian 1798 musket', short: 'M1798', dmg: 98, spread: 0.031, aimSpread: 0.0065, wood: 0x5e4026 }),
+});
+const CLASSES = {
+  fusilier: { name: 'Fusilier', price: 0, blurb: 'Musket and sabre, the drill of the line. No weaknesses, no tricks.', hp: 0, speed: 1, reload: 1, melee: 1, band: 0, heal: 1 },
+  voltigeur: { name: 'Voltigeur', price: 300, blurb: 'A skirmisher with a rifle. Quicker on his feet, lighter on armour.', hp: -10, speed: 1.1, reload: 1, melee: 1, band: 0, heal: 1, gun: 'rifle' },
+  grenadier: { name: 'Grenadier', price: 450, blurb: 'The biggest men in the army. Forty more health, a heavy sword and a harder bayonet.', hp: 40, speed: 0.95, reload: 1, melee: 1.25, band: 0, heal: 1, sword: 'heavy' },
+  surgeon: { name: 'Surgeon', price: 500, blurb: 'Two more bandages, binds wounds twice as fast, and patches up the men close by.', hp: 0, speed: 1, reload: 1, melee: 1, band: 2, heal: 2, medic: true },
+  sapper: { name: 'Sapper', price: 600, blurb: 'Apron and axe. Cleaves the dead in close and shrugs off more.', hp: 25, speed: 1, reload: 1, melee: 1.5, band: 1, heal: 1, sword: 'axe' },
+  officer: { name: 'Officer', price: 900, blurb: 'An épée and a steady voice: men within fifteen paces shoot straighter and load faster.', hp: 0, speed: 1.03, reload: 0.95, melee: 1, band: 0, heal: 1, sword: 'epee', aura: true },
+};
+const SKINS = {
+  campaign: { name: 'Campaign dress', price: 0, blurb: 'Your nation’s own field uniform.' },
+  blue: { name: 'Grenadier blue', price: 150, blurb: 'Dark blue with red cuffs.', coat: 0x24356e, cuff: 0xa3241f, great: 0x2a3550 },
+  winter: { name: 'Winter greatcoat', price: 200, blurb: 'A long pale greatcoat for the snows.', coat: 0xbab6aa, cuff: 0x6a6458, great: 0xc9c4b6 },
+  scarlet: { name: 'Hussar scarlet', price: 250, blurb: 'Scarlet and gold, made to be seen.', coat: 0xa8241c, cuff: 0xd9ad48, great: 0xa8241c },
+  brunswick: { name: 'Black Brunswicker', price: 300, blurb: 'Black from collar to boot. No quarter.', coat: 0x1a1a1c, cuff: 0x5a6a8a, great: 0x1d1d20 },
+  imperial: { name: 'Imperial purple', price: 450, blurb: 'Coronation velvet, gold at the cuff.', coat: 0x4a2758, cuff: 0xd9ad48, great: 0x4a2758 },
+};
+const DIFFS = {
+  recruit: { name: 'Recruit', blurb: 'Fewer and weaker dead. For learning the drill.', n: 0.7, hp: 0.8, dmg: 0.7, spd: 0.92, sense: 0.8, run: -0.06, reward: 0.7 },
+  soldier: { name: 'Soldier', blurb: 'The game as it was meant to be played.', n: 1, hp: 1, dmg: 1, spd: 1, sense: 1, run: 0, reward: 1 },
+  veteran: { name: 'Veteran', blurb: 'More of them, tougher, quicker to notice you.', n: 1.3, hp: 1.25, dmg: 1.25, spd: 1.06, sense: 1.25, run: 0.05, reward: 1.4 },
+  oldguard: { name: 'Old Guard', blurb: 'Hordes that hit hard and never stop coming. For the very best.', n: 1.6, hp: 1.5, dmg: 1.5, spd: 1.12, sense: 1.5, run: 0.1, reward: 1.9 },
+};
+// every map has its own temper as well: the open farmland is kinder than the forest
+const MAP_RATING = { crossroads: { label: 'Easy', k: 0.85 }, village: { label: 'Normal', k: 1 }, river: { label: 'Hard', k: 1.15 }, fort: { label: 'Hard', k: 1.1 }, flanders: { label: 'Easy', k: 0.85 }, marne: { label: 'Normal', k: 1 }, ardennes: { label: 'Hard', k: 1.3 } };
+const MAP_PRICE = { flanders: 250, marne: 400, ardennes: 600 };
+CLS = CLASSES.fusilier;
+function setDifficulty(mode, mapId) {
+  const D = DIFFS[profile.sel.diff] || DIFFS.soldier, R = mode === 'story' ? { k: 1 } : (MAP_RATING[mapId] || { k: 1 });
+  DF.n = D.n * R.k; DF.hp = D.hp * (0.6 + 0.4 * R.k); DF.dmg = D.dmg * (0.6 + 0.4 * R.k); DF.spd = D.spd; DF.sense = D.sense; DF.run = D.run + (R.k - 1) * 0.3;
+  DF.reward = mode === 'sandbox' ? 0 : D.reward * R.k;
+}
+const leaderName = () => (NAT ? NAT.leader : 'Napoléon I');
+// uniforms: in the campaign everyone is French; elsewhere the army wears your nation's colours
+function setNation(id) { NAT = id && id !== 'france' ? NATIONS[id] : null; }
+const napoCoatMat = new THREE.MeshLambertMaterial({ color: 0x85878a });
+function applyLook(story) {
+  const N = story ? null : NAT, S = SKINS[profile.sel.skin] || SKINS.campaign;
+  VM.coat.color.setHex(S.coat || (N ? N.sleeve : 0x24493a)); VM.cuff.color.setHex(S.cuff || (N ? N.facing : 0xa3302a));
+  napoCoatMat.color.setHex(S.great || (N ? N.leaderCoat : 0x85878a));
+}
+function applyClass(story) {
+  CLS = CLASSES[profile.sel.cls] || CLASSES.fusilier;
+  player.maxHp = 100 + CLS.hp; player.hp = player.maxHp;
+  player.bandages = Math.min(3 + CLS.band, player.bandages + CLS.band);
+  if (story) return;
+  const g = CLS.gun || (NAT ? NAT.gun : 'musket'), sw = CLS.sword || 'sabre';
+  weapon.gun = g; weapon.sword = sw; weapon.rounds = GUNS[g].cap; buildGunModel(g); buildSwordModel(sw);
+}
+// laurels: a little for every kill, more for every wave and chapter, scaled by how hard you made it
+function earn(n, why) {
+  const v = Math.round(n * DF.reward);
+  if (v <= 0) return 0;
+  profile.laurels += v; game.earned = (game.earned || 0) + v; saveProfile();
+  if (why) feed(`+${v} laurels · ${why}`);
+  return v;
+}
+let killEarn = 0;
+function earnKill(head, w = 1) { killEarn += (head ? 1.6 : 1) * w * DF.reward; if (killEarn >= 1) { const v = Math.floor(killEarn); killEarn -= v; profile.laurels += v; game.earned = (game.earned || 0) + v; if (Math.random() < 0.2) saveProfile(); } }
+// redeem codes are checked by a hash so they are not lying about in the page
+function codeHash(t) { let h = 5381; for (const ch of t) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h; }
+const CODES = { 3783525860: 'admin' };
+function redeem(text) {
+  const t = String(text || '').trim().toLowerCase(); if (!t) return 'Type a code first.';
+  const what = CODES[codeHash(t)];
+  if (!what) return 'That code is not recognised.';
+  if (what === 'admin') { const had = profile.admin; profile.admin = true; saveProfile(); renderModes(); return had ? 'The admin panel is already yours.' : 'Admin unlocked: a Sandbox mode on the title, and the admin panel (F9 or the Admin button) in every mode.'; }
+  return 'Code accepted.';
+}
+function renderModes() { const b = $('mode-sandbox'); if (b) b.hidden = !profile.admin; if ($('hud-admin').parentNode !== $('hud')) $('hud').appendChild($('hud-admin')); const a = $('hud-admin'); if (a) a.hidden = !profile.admin; }
+// the armoury: buy and equip
+let armTab = 'cls';
+const ARM_TABS = { cls: ['Classes', CLASSES], skin: ['Uniforms', SKINS], nat: ['Nations', NATIONS], map: ['Maps', null] };
+function catalogue(kind) {
+  if (kind === 'map') return Object.keys(MAP_PRICE).map((id) => ({ id, name: MAPS[id].name, price: MAP_PRICE[id], blurb: `${MAPS[id].blurb} Difficulty: ${MAP_RATING[id].label}.` }));
+  return Object.entries(ARM_TABS[kind][1]).map(([id, d]) => ({ id, name: d.name, price: d.price, blurb: kind === 'nat' ? `${d.blurb} ${d.trait}` : d.blurb }));
+}
+function renderArmoury(msg) {
+  $('arm-purse').textContent = profile.laurels.toLocaleString('en');
+  document.querySelectorAll('#arm-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === armTab));
+  $('arm-items').innerHTML = catalogue(armTab).map((it) => {
+    const have = owns(armTab, it.id), eq = armTab !== 'map' && profile.sel[armTab] === it.id;
+    const act = have ? (armTab === 'map' ? '<em>Unlocked</em>' : eq ? '<em>Equipped</em>' : `<button type="button" class="buy" data-equip="${it.id}">Equip</button>`)
+      : `<button type="button" class="buy" data-buy="${it.id}" ${profile.laurels >= it.price ? '' : 'disabled'}>Buy · ${it.price}</button>`;
+    return `<div class="item"><div class="item-name">${it.name}<span>${it.blurb}</span></div><span class="price">${have ? '' : it.price + ' laurels'}</span>${act}</div>`;
+  }).join('');
+  if (msg !== undefined) $('arm-msg').textContent = msg;
+}
+function openArmoury() { game.state = 'title'; show('scr-armoury'); renderArmoury(''); }
+$('scr-armoury').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.tab) { armTab = t.dataset.tab; renderArmoury(''); return; }
+  if (t.dataset.buy) {
+    const it = catalogue(armTab).find((x) => x.id === t.dataset.buy); if (!it || owns(armTab, it.id) || profile.laurels < it.price) return;
+    profile.laurels -= it.price; profile.owned[armTab].push(it.id); if (armTab !== 'map') profile.sel[armTab] = it.id; saveProfile(); sfx('resupply');
+    renderArmoury(`${it.name} is yours.`); return;
+  }
+  if (t.dataset.equip) { profile.sel[armTab] = t.dataset.equip; saveProfile(); renderArmoury(''); return; }
+  if (t.id === 'arm-redeem') { $('arm-msg').textContent = redeem($('arm-code').value); $('arm-code').value = ''; renderArmoury(); return; }
+  if (t.id === 'arm-back') { show('scr-title'); renderPick(); }
+});
+$('arm-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('arm-msg').textContent = redeem($('arm-code').value); $('arm-code').value = ''; renderArmoury(); } e.stopPropagation(); });
+// the loadout row on the title screen
+function renderLoadout() {
+  const story = titleSel.mode === 'story';
+  const opt = (kind, table) => Object.entries(table).filter(([id]) => owns(kind, id)).map(([id, d]) => `<option value="${id}" ${profile.sel[kind] === id ? 'selected' : ''}>${d.name}</option>`).join('');
+  $('lo-nation').innerHTML = story ? '<option>France (the campaign)</option>' : opt('nat', NATIONS); $('lo-nation').disabled = story;
+  $('lo-class').innerHTML = opt('cls', CLASSES);
+  $('lo-skin').innerHTML = opt('skin', SKINS);
+  $('lo-diff').innerHTML = Object.entries(DIFFS).map(([id, d]) => `<option value="${id}" ${profile.sel.diff === id ? 'selected' : ''}>${d.name}</option>`).join('');
+  $('wallet').textContent = `${profile.laurels.toLocaleString('en')} laurels`;
+  const R = !story && MAP_RATING[titleSel.mode === 'siege' ? 'fort' : titleSel.map];
+  $('lo-note').textContent = `${DIFFS[profile.sel.diff].blurb}${R ? ` This map: ${R.label}.` : ''}`;
+}
+for (const [id, kind] of [['lo-nation', 'nat'], ['lo-class', 'cls'], ['lo-skin', 'skin'], ['lo-diff', 'diff']]) {
+  $(id).addEventListener('change', (e) => { profile.sel[kind] = e.target.value; saveProfile(); if (kind === 'nat') { setNation(profile.sel.nat); applyTitleSel(); } else renderLoadout(); });
+}
+$('btn-armoury').addEventListener('click', openArmoury);
+
+/* ---------------- Open country: large maps for endless survival ---------------- */
+// While a big map is built, BIG remembers its roads and the places the dead can come from:
+// doorways, forest edges, the ends of roads, fields and churchyards.
+let BIG = null;
+function bigStart() { BIG = { roads: [], spots: [], visited: new Set(), hordeT: rand(110, 160), stragT: 6, roamT: 3, recycleT: 2, groupT: 0 }; }
+function spot(x, z, kind) { if (Math.abs(x) < BOUND - 3 && Math.abs(z) < BOUND - 3) BIG.spots.push({ x, z, kind, cd: 0 }); }
+function road(x0, z0, x1, z1, w = 6, col = [112, 98, 76]) {
+  strip(x0, z0, x1, z1, w, 0.011 + BIG.roads.length * 0.0004, col); BIG.roads.push({ x0, z0, x1, z1, w });
+  spot(x0, z0, 'road'); spot(x1, z1, 'road');
+}
+function distSeg(px, pz, r) { const dx = r.x1 - r.x0, dz = r.z1 - r.z0, L = dx * dx + dz * dz || 1, t = clamp(((px - r.x0) * dx + (pz - r.z0) * dz) / L, 0, 1); return Math.hypot(px - (r.x0 + dx * t), pz - (r.z0 + dz * t)); }
+function freeAt(x, z, pad = 1.5) {
+  if (Math.abs(x) > BOUND - 2 || Math.abs(z) > BOUND - 2) return false;
+  for (const r of BIG.roads) if (distSeg(x, z, r) < r.w / 2 + pad) return false;
+  for (const b of collidersIn(x - pad, z - pad, x + pad, z + pad)) if (x > b.x0 - pad && x < b.x1 + pad && z > b.z0 - pad && z < b.z1 + pad) return false;
+  return true;
+}
+function woods(cx, cz, rx, rz, n, kinds = ['pine'], edgeSpots = 6) {
+  let placed = 0;
+  for (let t = 0; t < n * 6 && placed < n; t++) {
+    const a = rand(0, 6.283), k = Math.sqrt(Math.random()), x = cx + Math.cos(a) * rx * k, z = cz + Math.sin(a) * rz * k;
+    if (!freeAt(x, z, 1.6)) continue;
+    tree(x, z, pick(kinds)); placed++;
+  }
+  for (let i = 0; i < edgeSpots; i++) { const a = rand(0, 6.283); spot(cx + Math.cos(a) * rx * 0.9, cz + Math.sin(a) * rz * 0.9, 'forest'); }
+}
+function hamlet(cx, cz, n, rad, opts = {}) {
+  if (opts.square) disc(cx, cz, opts.square, 0.02, [118, 108, 92]);
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + rand(-0.15, 0.15), r = rad + rand(-2, 3), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    if (!freeAt(x, z, 4.2)) continue;
+    const w = rand(6, 9), d = rand(5.5, 7.5), h = rand(3.6, 5.6);
+    const dx = cx - x, dz = cz - z, face = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'e' : 'w') : (dz > 0 ? 's' : 'n');
+    const H = house(x, z, w, d, h, { face, burning: opts.burning && Math.random() < 0.3 });
+    spot(H.door.x, H.door.z, 'door');
+  }
+  if (opts.well) { const wl = addMesh(mg(new THREE.CylinderGeometry(0.9, 0.95, 0.9, 12)), mat(0x7e786e), cx, 0.45, cz); addCollider(cx, cz, 1.8, 1.8, 0.9); wl.castShadow = true; }
+}
+function church(x, z, face = 's') {
+  const H = house(x, z, 9, 15, 7.5, { face, wall: 0xb8ae98, roof: 0x4f4a45 });
+  block(x, 8, z - 7.5 * (face === 's' ? 1 : -1), 4, 16, 4, mat(0xb8ae98)); addCollider(x, z - 7.5 * (face === 's' ? 1 : -1), 4, 4, 16);
+  const sp = addMesh(mg(new THREE.ConeGeometry(2.6, 5, 4)), mat(0x4f4a45), x, 18.5, z - 7.5 * (face === 's' ? 1 : -1)); sp.rotation.y = Math.PI / 4;
+  spot(H.door.x, H.door.z, 'door');
+  // the churchyard: the dead rise from it
+  const gx = x + 10, gz = z;
+  for (let i = 0; i < 12; i++) { const sx = gx + (i % 4) * 2 - 3, sz = gz + Math.floor(i / 4) * 2.4 - 2.4; block(sx, 0.45, sz, 0.7, 0.9, 0.14, mat(0x8a8476)); }
+  fence(gx - 4.5, gz - 4.5, gx + 4.5, gz - 4.5); fence(gx - 4.5, gz + 4.5, gx + 4.5, gz + 4.5);
+  for (let i = 0; i < 3; i++) spot(gx + rand(-3, 3), gz + rand(-3, 3), 'grave');
+}
+function farm(x, z, rot = 0) {
+  const H = house(x, z, 8, 6, 4.4, { face: pick(['n', 's', 'e', 'w']) }); spot(H.door.x, H.door.z, 'door');
+  const bx = x + Math.cos(rot) * 12, bz = z + Math.sin(rot) * 12;
+  if (freeAt(bx, bz, 5)) { const B = house(bx, bz, 10, 7, 5.2, { wall: 0x6e5a44, roof: 0x5b3b2d }); spot(B.door.x, B.door.z, 'door'); }
+  for (let i = 0; i < 4; i++) { const hx = x + rand(-10, 10), hz = z + rand(8, 14); if (freeAt(hx, hz, 2)) hay(hx, hz, rand(0, 3)); }
+}
+function field(x0, z0, x1, z1, col) {
+  strip((x0 + x1) / 2, z0, (x0 + x1) / 2, z1, Math.abs(x1 - x0), 0.008, col);
+  hedge(x0, z0, x1, z0); hedge(x0, z1, x1, z1);
+  for (let i = 0; i < 3; i++) spot(rand(x0 + 3, x1 - 3), rand(Math.min(z0, z1) + 3, Math.max(z0, z1) - 3), 'field');
+}
+function windmill(x, z) {
+  const t = addMesh(mg(new THREE.CylinderGeometry(2.4, 3.2, 10, 10)), mat(0xc2b8a2), x, 5, z); t.castShadow = true; addCollider(x, z, 5.6, 5.6, 10);
+  addMesh(mg(new THREE.ConeGeometry(3, 2.8, 10)), mat(0x5b3b2d), x, 11.4, z);
+  const sails = new THREE.Group(); sails.position.set(x, 9.4, z + 3); world.add(sails); sails.userData.dyn = true;
+  for (let i = 0; i < 4; i++) { const arm = new THREE.Group(); arm.rotation.z = i * Math.PI / 2; sails.add(arm); const s = new THREE.Mesh(boxGeo(0.25, 7, 0.08), mat(0x6b5236)); s.position.y = 3.5; s.userData.dyn = true; arm.add(s); const c = new THREE.Mesh(boxGeo(1.6, 5.4, 0.04), mat(0xe6dfcc)); c.position.set(0.95, 4, 0); c.userData.dyn = true; arm.add(c); }
+  animated.push((dt) => { sails.rotation.z += dt * 0.4; });
+}
+function rocks(n, ok) { for (let i = 0; i < n; i++) { const x = rand(-BOUND, BOUND), z = rand(-BOUND, BOUND); if (!ok(x, z) || !freeAt(x, z, 2)) continue; const s = rand(1, 2.6); const r = addMesh(mg(new THREE.DodecahedronGeometry(s, 0)), mat(0x6e6a62), x, s * 0.5, z); r.rotation.set(rand(0, 3), rand(0, 3), 0); addCollider(x, z, s * 1.4, s * 1.4, s); } }
+function bigFinish(atLeast) {
+  // corners of the map always offer somewhere for the dead to come from
+  for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]]) spot(x * (BOUND - 8), z * (BOUND - 8), 'road');
+  spawnPoints.push(...BIG.spots.filter((s) => s.kind === 'road').map((s) => [s.x, s.z]));
+  buildCart(atLeast[0], atLeast[1]);
+  mergeStatic(48);
+}
+function buildMarne() {
+  bigStart(); groundMesh(74, 86, 50);
+  // the town on the crossroads, its church and square
+  road(-138, 0, 138, 0, 7); road(0, -138, 0, 138, 7); road(0, 0, 100, 96, 6); road(-96, -58, 0, 0, 5);
+  hamlet(0, 0, 14, 19, { square: 13, well: true });
+  church(-16, -34, 's');
+  hamlet(0, 0, 18, 33);
+  // two villages and a scatter of farms
+  hamlet(-96, -62, 9, 14, { square: 7, well: true }); hamlet(96, 92, 9, 14, { square: 7, well: true });
+  for (const [x, z, r] of [[-60, 40, 0.4], [60, -46, 2.2], [-110, 70, 1], [110, -100, 3], [40, 60, 2], [-40, -100, 0.8]]) farm(x, z, r);
+  for (const [x0, z0, x1, z1, c] of [[-120, 14, -70, 46, [128, 118, 66]], [14, -60, 52, -18, [118, 112, 58]], [60, 12, 120, 40, [110, 104, 60]], [-60, -40, -20, -14, [124, 116, 70]], [20, 100, 60, 130, [116, 110, 60]]]) field(x0, z0, x1, z1, c);
+  windmill(70, -20);
+  // forests: a dark belt to the north, woods to the south-west and an orchard to the east
+  woods(-20, -118, 110, 18, 150, ['pine', 'pine', 'bare'], 10); woods(-100, 110, 34, 26, 70, ['pine', 'round'], 6); woods(120, 30, 14, 40, 45, ['round'], 4);
+  woods(-128, -10, 10, 60, 40, ['pine'], 4); woods(40, -96, 26, 16, 40, ['round', 'pine'], 4);
+  for (let i = 0; i < 40; i++) { const x = rand(-BOUND, BOUND), z = rand(-BOUND, BOUND); if (freeAt(x, z, 2.5)) tree(x, z, pick(['round', 'bare'])); }
+  bigFinish([8, 8]);
+}
+function buildFlanders() {
+  bigStart(); groundMesh(86, 96, 56);
+  // long straight roads lined with poplars, a canal with three bridges, a market town
+  road(-148, 30, 148, 30, 7); road(-40, -148, -40, 148, 6); road(60, -148, 60, 30, 6); road(-148, -80, 60, -80, 5);
+  const wm = mm(new THREE.MeshLambertMaterial({ color: 0x3a5260 }));
+  addMesh(mg(new THREE.PlaneGeometry(2 * BOUND, 10)), wm, 0, 0.03, -20, false).rotation.x = -Math.PI / 2;
+  for (const [x0, x1] of [[-BOUND, -44], [-36, 55], [65, BOUND]]) addCollider((x0 + x1) / 2, -20, x1 - x0, 10, 0.4, 'water');
+  for (const x of [-40, 60]) { block(x, 0.08, -20, 7, 0.16, 11, mat(0x7e786e), false); for (const s of [-1, 1]) { block(x + s * 3.4, 0.5, -20, 0.35, 1, 11, mat(0x7e786e)); addCollider(x + s * 3.4, -20, 0.35, 11, 1); } }
+  for (const r of BIG.roads) { const L = Math.hypot(r.x1 - r.x0, r.z1 - r.z0); for (let t = 0.02; t < 1; t += 12 / L) for (const s of [-1, 1]) { const nx = -(r.z1 - r.z0) / L, nz = (r.x1 - r.x0) / L, x = r.x0 + (r.x1 - r.x0) * t + nx * s * (r.w / 2 + 2), z = r.z0 + (r.z1 - r.z0) * t + nz * s * (r.w / 2 + 2); if (Math.abs(z + 20) > 7 && Math.hypot(x + 40, z - 30) > 22 && freeAt(x, z, 1.2)) { tree(x, z, 'round'); } } }
+  // the market town: a grid of streets round the square
+  disc(-40, 30, 16, 0.02, [122, 112, 96]);
+  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 2; j++) { if (Math.abs(i) < 1 && j < 1) continue; const x = -40 + i * 15, z = 30 + j * 16 - 8; if (freeAt(x, z, 4.6)) { const H = house(x, z, 9, 8, rand(4.6, 6.4), { face: j <= 0 ? 's' : 'n' }); spot(H.door.x, H.door.z, 'door'); } }
+  church(-62, 62, 's');
+  for (const [x, z, r] of [[100, 80, 1], [-110, 100, 2], [120, -60, 3], [-100, -40, 0.5], [10, -110, 1.5], [100, -120, 2], [-120, -120, 0]]) farm(x, z, r);
+  for (const [x0, z0, x1, z1, c] of [[70, 40, 140, 70, [130, 120, 68]], [-140, 40, -80, 80, [120, 114, 62]], [-20, -70, 50, -30, [126, 118, 66]], [70, -110, 140, -70, [118, 112, 58]], [-140, -130, -60, -90, [128, 120, 70]], [0, 50, 50, 90, [116, 112, 62]]]) field(x0, z0, x1, z1, c);
+  windmill(20, 70); windmill(-110, -10); windmill(110, 0);
+  woods(120, 130, 26, 14, 40, ['round', 'pine'], 4); woods(-130, 136, 18, 10, 24, ['round'], 3);
+  bigFinish([-34, 36]);
+}
+function buildArdennes() {
+  bigStart(); groundMesh(52, 62, 40);
+  // a winding forest road, a hamlet in a clearing, a logging camp and a ruined chapel
+  road(-128, -100, -60, -60, 5, [92, 80, 62]); road(-60, -60, -10, -70, 5, [92, 80, 62]); road(-10, -70, 30, -10, 5, [92, 80, 62]); road(30, -10, 10, 50, 5, [92, 80, 62]); road(10, 50, 70, 100, 5, [92, 80, 62]); road(70, 100, 128, 110, 5, [92, 80, 62]);
+  road(30, -10, 100, -40, 4, [92, 80, 62]); road(-60, -60, -90, 20, 4, [92, 80, 62]); road(-90, 20, -60, 90, 4, [92, 80, 62]);
+  disc(20, 10, 24, 0.012, [70, 80, 50]); hamlet(20, 10, 8, 14, { well: true });
+  disc(100, -40, 16, 0.012, [86, 76, 56]);
+  for (let i = 0; i < 8; i++) { const x = 100 + rand(-10, 10), z = -40 + rand(-10, 10); if (!freeAt(x, z, 2)) continue; for (let k = 0; k < 4; k++) { const lg = addMesh(mg(new THREE.CylinderGeometry(0.35, 0.35, 5, 8)), mat(0x5a432c), x, 0.4 + (k % 2) * 0.7, z + k * 0.7 - 1); lg.rotation.z = Math.PI / 2; } addCollider(x, z, 5, 3, 1.2); }
+  { const H = house(108, -48, 12, 7, 4.6, { wall: 0x5a4632, roof: 0x3a2e24 }); spot(H.door.x, H.door.z, 'door'); }
+  disc(-90, 20, 14, 0.012, [80, 78, 66]);
+  for (const [x0, z0, x1, z1] of [[-97, 12, -83, 12], [-97, 12, -97, 28], [-83, 12, -83, 22]]) wall(x0, z0, x1, z1, rand(2.4, 4), 0.6, mat(0x8a8476), mat(0x6e6a62));
+  for (let i = 0; i < 4; i++) spot(-90 + rand(-5, 5), 20 + rand(-5, 5), 'grave');
+  hamlet(-60, 90, 5, 10, {}); hamlet(70, 100, 4, 9, {});
+  // the forest itself
+  woods(0, 0, BOUND, BOUND, 620, ['pine', 'pine', 'pine', 'bare', 'round'], 40);
+  rocks(40, () => true);
+  bigFinish([24, 18]);
+}
+Object.assign(MAPS, {
+  flanders: { name: 'Flanders Fields', blurb: 'A huge open plain: poplar roads, a canal, a market town and windmills. Easy going, with nowhere to hide.', build: buildFlanders, atmos: 'noon', start: [-34, 40, Math.PI], view: [-40, 30, 30, 12], bound: 150, big: true },
+  marne: { name: 'The Marne Valley', blurb: 'A market town, two villages, farms and forest across miles of country.', build: buildMarne, atmos: 'dusk', start: [6, 10, 0], view: [0, 0, 30, 12], bound: 140, big: true },
+  ardennes: { name: 'The Ardennes', blurb: 'Deep forest, a hamlet in a clearing, a logging camp and a ruined chapel. They come out of the trees. Hard.', build: buildArdennes, atmos: 'mist', start: [20, 18, 0], view: [20, 10, 22, 9], bound: 130, big: true },
+});
+ENDLESS_MAPS.push('flanders', 'marne', 'ardennes');
+/* ---------------- The director: zombies come to you, wherever you go ---------------- */
+const DYN = () => !!(BIG && mapDef && mapDef.big && (game.mode === 'endless' || (game.mode === 'sandbox' && admin.auto)));
+function viewDot(x, z) { const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), dx = x - player.x, dz = z - player.z, d = Math.hypot(dx, dz) || 1; return (dx * fx + dz * fz) / d; }
+function nearArmy(x, z, r) { if (Math.hypot(x - player.x, z - player.z) < r) return true; for (const m of mates) if (!m.dead && Math.hypot(x - m.x, z - m.z) < r * 0.5) return true; return false; }
+function pickSpot(minD, maxD, opts = {}) {
+  let best = null, bs = -1e9;
+  for (const s of BIG.spots) {
+    if (s.cd > gclock) continue;
+    const d = Math.hypot(s.x - player.x, s.z - player.z);
+    if (d < minD || d > maxD || nearArmy(s.x, s.z, minD)) continue;
+    const vd = viewDot(s.x, s.z), hidden = vd < 0.25 || !clearLine(player.x, player.z, s.x, s.z, true);
+    let sc = rand(0, 10) + (hidden ? 8 : 0) - Math.abs(d - (minD + maxD) / 2) * 0.15;
+    if (opts.ahead) sc += vd * 12;
+    if (opts.kind && s.kind === opts.kind) sc += 6;
+    if (s.kind === 'door' && !hidden) sc += 3; // a figure stepping out of a doorway is fair warning
+    if (sc > bs) { bs = sc; best = s; }
+  }
+  return best;
+}
+function emerge(s, n, opts = {}) {
+  s.cd = gclock + (opts.cool || 20);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.random() - DF.run, type = opts.type || ((game.wave >= 5 && r < Math.min(0.04 + game.wave * 0.01, 0.14)) ? 'cuirassier' : (game.wave >= 2 && r < Math.min(0.1 + game.wave * 0.03, 0.42)) ? 'runner' : 'shambler');
+    const rise = s.kind === 'field' || s.kind === 'grave';
+    const x = s.x + rand(-1.6, 1.6) * (s.kind === 'door' ? 0.4 : 1.5), z = s.z + rand(-1.6, 1.6) * (s.kind === 'door' ? 0.4 : 1.5);
+    const zb = spawnZombieAt(type, x, z, { rise, tag: opts.tag || null, idle: opts.idle ? { x, z } : null });
+    out.push(zb);
+  }
+  return out;
+}
+const SPOT_WORDS = { door: 'out of the houses', forest: 'out of the trees', road: 'up the road', field: 'out of the fields', grave: 'out of the churchyard' };
+function dynWave(dt, alive) {
+  const B = BIG; if (!B) return;
+  const cap = crowdCap(Math.round((26 + game.wave * 6) * Math.min(1.4, DF.n)));
+  game.spawnT -= dt;
+  if (game.toSpawn > 0 && game.spawnT <= 0 && alive < cap) {
+    // groups of every size: a few stragglers, a knot of them, now and then a crowd
+    const r = Math.random(), k = Math.min(game.toSpawn, cap - alive, r < 0.55 ? Math.round(rand(1, 3)) : r < 0.88 ? Math.round(rand(4, 8)) : Math.round(rand(10, 16)));
+    const s = pickSpot(24, 52) || pickSpot(18, 80);
+    if (s) { emerge(s, k); game.toSpawn -= k; }
+    game.spawnT = rand(1.2, 3.2) + k * 0.25 - Math.min(1.2, game.wave * 0.08);
+  }
+  // a horde every few minutes, from one direction, announced
+  B.hordeT -= dt;
+  if (B.hordeT <= 0 && game.wave >= 2) {
+    B.hordeT = rand(140, 220) / Math.max(1, DF.n * 0.9);
+    const s = pickSpot(40, 70) || pickSpot(28, 90);
+    if (s) { const n = Math.min(Math.round((16 + game.wave * 2.5) * DF.n), 60); emerge(s, n, { cool: 60 }); banner('A horde!', `They are coming ${SPOT_WORDS[s.kind]}.`); sfx('bugle'); }
+  }
+}
+function dynAlways(dt) {
+  const B = BIG; if (!B || game.deploy) return;
+  // explorers find the dead waiting in places they have not been yet
+  B.roamT -= dt;
+  if (B.roamT <= 0) {
+    B.roamT = 2.2;
+    const cell = Math.floor(player.x / 36) + ',' + Math.floor(player.z / 36), roam = zombies.filter((z) => !z.dead && z.tag === 'roam').length;
+    if (!B.visited.has(cell)) {
+      B.visited.add(cell);
+      if (roam < 24) { const s = pickSpot(26, 46, { ahead: true }); if (s) emerge(s, Math.round(rand(2, 5) * DF.n), { tag: 'roam', idle: Math.random() < 0.6, cool: 40 }); }
+    }
+    // and between waves the odd straggler keeps you honest
+    if (game.between && game.wave > 0 && roam < 10 && Math.random() < 0.25) { const s = pickSpot(26, 50); if (s) emerge(s, Math.round(rand(1, 2)), { tag: 'roam', cool: 30 }); }
+  }
+  // the dead left far behind are quietly gathered up and sent again, so nobody walks for minutes to find a fight
+  B.recycleT -= dt;
+  if (B.recycleT <= 0) {
+    B.recycleT = 2;
+    for (const z of zombies) {
+      if (z.dead || z.rise > 0 || nearArmy(z.x, z.z, 85)) continue;
+      scene.remove(z.mesh); z.dead = true; z.deadT = 99; z.mesh.visible = false;
+      if (z.tag !== 'roam' && !game.between) game.toSpawn++;
+    }
+  }
+  for (const s of B.spots) if (s.cd > gclock + 200) s.cd = 0;
+}
+
+/* ---------------- Admin panel and sandbox ---------------- */
+const admin = { open: false, god: false, ammo: false, onehit: false, freeze: false, auto: false, n: 10, dist: 14, speed: 1 };
+// where things appear: ahead of you, or the middle of the command view
+function adminPoint() {
+  if (cmd.on) return { x: cmd.fx, z: cmd.fz };
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  let d = admin.dist;
+  while (d > 3 && !clearLine(player.x, player.z, player.x + fx * d, player.z + fz * d)) d -= 1;
+  return { x: clamp(player.x + fx * d, -BOUND + 2, BOUND - 2), z: clamp(player.z + fz * d, -BOUND + 2, BOUND - 2) };
+}
+function scatter(P, i, n) { if (n <= 1) return P; const a = i * 2.399, r = 1.1 * Math.sqrt(i + 0.5) * (n > 40 ? 1.2 : 1); return { x: clamp(P.x + Math.cos(a) * r, -BOUND + 1, BOUND - 1), z: clamp(P.z + Math.sin(a) * r, -BOUND + 1, BOUND - 1) }; }
+function adminSpawnZ(type, n) {
+  const P = adminPoint();
+  for (let i = 0; i < n; i++) { const q = scatter(P, i, n), t = type === 'mixed' ? pick(['shambler', 'shambler', 'runner', 'runner', 'cuirassier']) : type; spawnZombieAt(t, q.x, q.z); }
+  feed(`Admin: ${n} × ${type === 'soldier' ? 'enemy soldier' : type}`);
+}
+function adminSpawnU(kind, n) {
+  const P = adminPoint(), fx = player.x - P.x, fz = player.z - P.z, l = Math.hypot(fx, fz) || 1;
+  const room = Math.max(0, 150 - mates.filter((m) => !m.dead).length), k = Math.min(n, room);
+  for (let i = 0; i < k; i++) {
+    const q = scatter(P, i, k), m = createMate(mates.length, unitName(kind), q.x, q.z, fx / l, fz / l, kind);
+    if (NAT && kind === 'gren') { m.gun = NAT.gun; fillMateGun(m.mesh.userData.gun, m.gun); }
+    m.order = 'hold'; m.hx = m.x; m.hz = m.z; m.hfx = fx / l; m.hfz = fz / l; collideCircle(m, kind === 'gun' ? 0.85 : 0.4); m.hx = m.x; m.hz = m.z; mates.push(m);
+  }
+  feed(k < n ? `Admin: ${k} ${UNITS[kind].plural.toLowerCase()} (the army is capped at 150)` : `Admin: ${k} ${k === 1 ? UNITS[kind].name.toLowerCase() : UNITS[kind].plural.toLowerCase()}`);
+}
+function adminObject(kind) {
+  const P = adminPoint(), a = Math.atan2(player.x - P.x, player.z - P.z);
+  if (kind === 'crate') { crate(P.x, P.z, 1.1); crate(P.x + 1.2, P.z + 0.3); }
+  else if (kind === 'barrel') { barrel(P.x, P.z); barrel(P.x + 0.9, P.z + 0.4); }
+  else if (kind === 'barricade') { const c = block(P.x, 0.75, P.z, 5, 1.3, 1.4, mat(0x5a432c)); c.rotation.y = a + Math.PI / 2; addOBB(P.x, P.z, 5, 1.4, 1.3, a + Math.PI / 2); }
+  else if (kind === 'cart') { buildCart(P.x, P.z); }
+  else if (kind === 'tree') tree(P.x, P.z, pick(['pine', 'round']));
+  else if (kind === 'house') { const H = house(P.x, P.z, 7, 6, 4.4, { face: Math.abs(Math.sin(a)) > Math.abs(Math.cos(a)) ? (Math.sin(a) > 0 ? 'e' : 'w') : (Math.cos(a) > 0 ? 's' : 'n') }); if (BIG) spot(H.door.x, H.door.z, 'door'); }
+  else if (kind === 'wall') { const fx = Math.cos(a), fz = -Math.sin(a); wall(P.x - fx * 4, P.z - fz * 4, P.x + fx * 4, P.z + fz * 4, 1.6, 0.6, mat(0x8a8476), mat(0x6e6a62)); }
+  rebuildNav(); fieldCache.clear(); flowCell = -1;
+  feed(`Admin: placed a ${kind}`);
+}
+function adminAct(a) {
+  if (a === 'killall') { let n = 0; for (const z of zombies) if (!z.dead) { killZombie(z, false, 'ball', null); n++; } feed(`Admin: ${n} struck down`); }
+  else if (a === 'clear') { for (const z of zombies) { scene.remove(z.mesh); } zombies.length = 0; feed('Admin: field cleared'); }
+  else if (a === 'heal') { player.hp = player.maxHp || 100; for (const m of mates) if (!m.dead) { m.hp = m.maxHp; if (m.kind === 'gun' && m.crewHp <= 0) { m.crewHp = 100; setCrew(m, true); } } feed('Admin: everyone healed, guns re-crewed'); }
+  else if (a === 'revive') { player.hp = player.maxHp || 100; player.alive = true; player.deathT = 0; player.eye = 1.65; }
+  else if (a === 'wave') {
+    if (game.mode === 'story') { if (story.step + 1 < CH.fns.length) { for (const z of zombies) if (!z.dead) { z.dead = true; z.deadT = 0; } enterStep(story.step + 1); feed('Admin: objective skipped'); } }
+    else if (game.mode === 'endless' || game.mode === 'siege') { game.toSpawn = 0; for (const z of zombies) if (!z.dead) { z.dead = true; z.deadT = 0; } if (game.deploy) startFirstWave(); else if (game.between) game.inter = 0.2; feed('Admin: on to the next wave'); }
+  }
+  else if (a === 'laurels') { profile.laurels += 5000; saveProfile(); feed('Admin: +5,000 laurels'); }
+  else if (a === 'unlockall') { for (const [k, T] of [['cls', CLASSES], ['skin', SKINS], ['nat', NATIONS]]) for (const id in T) if (!owns(k, id)) profile.owned[k].push(id); for (const id in MAP_PRICE) if (!owns('map', id)) profile.owned.map.push(id); saveProfile(); feed('Admin: every class, uniform, nation and map unlocked'); }
+  else if (a === 'chapters') { profile.allCh = true; saveProfile(); feed('Admin: every chapter unlocked'); }
+  renderAdmin();
+}
+function renderAdmin() {
+  const p = $('admin'); if (!p) return;
+  for (const k of ['god', 'ammo', 'onehit', 'freeze', 'auto']) { const b = p.querySelector(`[data-t="${k}"]`); if (b) { b.classList.toggle('on', !!admin[k]); b.setAttribute('aria-pressed', String(!!admin[k])); } }
+  p.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', +b.dataset.speed === admin.speed));
+  $('adm-auto-row').hidden = !(game.mode === 'sandbox' && mapDef && mapDef.big);
+  $('adm-wave').textContent = game.mode === 'story' ? 'Skip objective' : 'Next wave';
+  $('adm-wave').hidden = game.mode === 'sandbox';
+  $('adm-info').textContent = `${zombies.filter((z) => !z.dead).length} hostile · ${mates.filter((m) => !m.dead).length} friendly · ${profile.laurels.toLocaleString('en')} laurels`;
+}
+function toggleAdmin(force) {
+  if (!profile.admin) return;
+  admin.open = force !== undefined ? force : !admin.open;
+  $('admin').hidden = !admin.open;
+  if (admin.open) { mouseAim = false; for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); renderAdmin(); }
+  else if (game.state === 'playing' && !cmd.on) lockPointer(true);
+}
+$('admin').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  admin.n = clamp(Math.round(+$('adm-n').value || 1), 1, 500); admin.dist = clamp(+$('adm-d').value || 14, 3, 60);
+  if (b.dataset.z) adminSpawnZ(b.dataset.z, admin.n);
+  else if (b.dataset.u) adminSpawnU(b.dataset.u, Math.min(admin.n, 60));
+  else if (b.dataset.o) adminObject(b.dataset.o);
+  else if (b.dataset.t) { admin[b.dataset.t] = !admin[b.dataset.t]; feed(`Admin: ${b.textContent.trim()} ${admin[b.dataset.t] ? 'on' : 'off'}`); }
+  else if (b.dataset.speed) admin.speed = +b.dataset.speed;
+  else if (b.dataset.a) adminAct(b.dataset.a);
+  else if (b.id === 'adm-close') { toggleAdmin(false); return; }
+  renderAdmin();
+});
+$('admin').addEventListener('keydown', (e) => e.stopPropagation());
+$('hud-admin').addEventListener('click', () => toggleAdmin());
+window.addEventListener('keydown', (e) => { if (e.code === 'F9' && profile.admin && game.state === 'playing') { e.preventDefault(); toggleAdmin(); } }, true);
+// enemy soldiers: a rival army that has lost its head, firing on anything that moves
+TYPES.soldier = { hp: 140, speed: 2.5, dmg: 14, reach: 1.45, windup: 0.5, cooldown: 1.1, scale: 1, armor: 0.9, score: 25, gold: 25, ranged: true };
+function rivalNation() { return NAT === NATIONS.britain ? Object.assign({ gun: 'musket' }, { coat: 0x24356e, facing: 0xa3241f, trousers: 0xe6e1d3, hat: 'bear', plume: 0xa3241f }) : NATIONS.britain; }
+function buildEnemySoldier() {
+  const R = rivalNation(), g = buildSoldier(undefined, R), u = g.userData;
+  fillMateGun(u.gun, R.gun || 'brownbess'); u.gun.position.set(0.06, 0.32, 0.24); u.gun.rotation.set(-1.05, 0, 0.45);
+  return g;
+}
+function enemyShoot(z, T, dist, dt) {
+  z.reloadT = Math.max(0, (z.reloadT || 0) - dt);
+  if (dist > 26 || dist < 2.4 || !z.los) { z.aiming = false; z.aimT = 0; return false; }
+  if (z.reloadT > 0) { z.aiming = false; return dist < 14; }
+  z.aiming = true; z.aimT = (z.aimT || 0) + dt;
+  z.dx += ((T.x - z.x) / dist - z.dx) * damp(8, dt); z.dz += ((T.z - z.z) / dist - z.dz) * damp(8, dt);
+  if (z.aimT < 1.3) return true;
+  z.aimT = 0; z.reloadT = rand(4.5, 6);
+  const u = z.mesh.userData; z.mesh.updateMatrixWorld(true);
+  _v2.set(z.x + z.dx * 0.8, 1.45, z.z + z.dz * 0.8); _fwd.set(z.dx, 0.02, z.dz);
+  smokeBurst(_v2, _fwd, 6); emit('flash', _v2.x, _v2.y, _v2.z, 0, 0, 0, 0.07, 0.4, 0.6, 0xffc27a, 0.95);
+  const { pan, d: pd } = panFrom(z.x, z.z); sfx('shotFar', pan, clamp(0.6 * (1 - pd / 70), 0.05, 0.6));
+  const chance = clamp(0.78 - dist * 0.022, 0.2, 0.72) * (T === player ? 0.75 : 1);
+  if (Math.random() < chance) {
+    const dmg = 20 * DF.dmg;
+    if (T === player) damagePlayer(dmg, z); else if (T.isCiv) damageCiv(T, dmg); else if (T.isCarriage) damageCarriage(dmg); else damageMate(T, dmg);
+  } else dustPuff(T.x + rand(-1, 1), 0.2, T.z + rand(-1, 1));
+  return true;
+}
+// the sandbox: pick any map, no waves, everything from the panel
+function startSandbox() {
+  const id = titleSel.sbmap && MAPS[titleSel.sbmap] ? titleSel.sbmap : 'village';
+  if (curMap !== id) loadMap(id);
+  game.mode = 'sandbox'; story.on = false; resetGame(true); game.wave = 1; game.between = true; game.inter = 1e9;
+  const [sx, sz, sy] = mapDef.start; Object.assign(player, { x: sx, z: sz, yaw: sy });
+  setNation(profile.sel.nat); setDifficulty('sandbox', id); applyClass(false); applyLook(false);
+  for (const m of mates) { removeMate(m); } mates.length = 0; unitCount.gren = unitCount.cav = unitCount.gun = 0;
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const m = createMate(i, unitName('gren'), player.x + Math.cos(a) * 3.6, player.z + Math.sin(a) * 3.6, Math.cos(a), Math.sin(a)); m.order = 'follow'; mates.push(m); }
+  game.state = 'playing'; show(null); $('hud').hidden = false; setHudMode(); lockPointer();
+  banner('Sandbox', 'F9 or the Admin button opens the panel');
+  setTimeout(() => { if (game.state === 'playing' && game.mode === 'sandbox') toggleAdmin(true); }, 400);
+}
+
+let gclock = 0;
+// the surgeon patches up the men around him, a little at a time
+function classAura(dt) {
+  if (!CLS.medic || !player.alive) return;
+  CLS._t = (CLS._t || 0) + dt; if (CLS._t < 4) return; CLS._t = 0;
+  for (const m of mates) if (!m.dead && m.kind !== 'gun' && Math.hypot(m.x - player.x, m.z - player.z) < 10) m.hp = Math.min(m.maxHp, m.hp + 6);
+}
+const meleeK = () => CLS.melee * (NAT && NAT.tr.melee || 1);
+const mateMeleeK = (m) => (NAT && NAT.tr.melee || 1) * (NAT && NAT.tr.charge && m.order === 'charge' ? NAT.tr.charge : 1);
+const nearPlayer = (m, r) => Math.hypot(m.x - player.x, m.z - player.z) < r;
+napoMesh.traverse((o) => { if (o.isMesh && o.material === mat(0x85878a)) o.material = napoCoatMat; });
 /* ---------------- Screens & input ---------------- */
-const SCREENS = ['scr-title', 'scr-pause', 'scr-over', 'scr-shop', 'scr-chapter', 'scr-done', 'scr-chest'];
+const SCREENS = ['scr-title', 'scr-pause', 'scr-over', 'scr-shop', 'scr-chapter', 'scr-done', 'scr-chest', 'scr-armoury'];
 function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
 function lockPointer(soft) {
   if (freeLook) return;
@@ -6083,7 +6761,7 @@ function lockPointer(soft) {
     if (r && r.catch) r.catch(() => { if (!soft) { freeLook = true; flashHint('Mouse capture unavailable. Arrow keys also turn.'); } });
   } catch (e) { if (!soft) freeLook = true; }
 }
-function setHudMode() { const st = game.mode === 'story'; $('hud').classList.toggle('story', st); $('story-hud').hidden = !st; $('hud').querySelector('.who').textContent = st && CH ? CH.who : 'Napoléon I'; }
+function setHudMode() { const st = game.mode === 'story'; $('hud').classList.toggle('story', st); $('story-hud').hidden = !st; $('hud').querySelector('.who').textContent = st && CH ? CH.who : leaderName(); renderModes(); $('army-name').textContent = st ? 'The Old Guard' : NAT ? NAT.army : 'The Old Guard'; }
 function startGame() {
   initAudio(); goFullscreen();
   if (titleSel.mode === 'story') {
@@ -6092,9 +6770,13 @@ function startGame() {
     if (NARR_MP3[CH.key + 'intro1']) { narrate(CH.key + 'intro1', { delay: 0.5, only: onIntro }); narrate(CH.key + 'intro2', { queue: true, only: onIntro }); }
     return;
   }
+  if (titleSel.mode === 'sandbox') { startSandbox(); return; }
   const id = titleSel.mode === 'siege' ? 'fort' : titleSel.map;
+  if (MAP_PRICE[id] && !owns('map', id)) { openArmoury(); armTab = 'map'; renderArmoury('Unlock this map first.'); return; }
+  setNation(profile.sel.nat);
   if (curMap !== id) loadMap(id);
-  game.mode = titleSel.mode; resetGame(false); game.bannerT = 0;
+  game.mode = titleSel.mode; resetGame(false); game.bannerT = 0; game.earned = 0;
+  setDifficulty(game.mode, id); applyClass(false); applyLook(false);
   openChest();
 }
 function beginChapter() {
@@ -6121,10 +6803,12 @@ function gameOver() {
   const best = bestFor(curMap);
   if (game.wave > best) { try { localStorage.setItem(bestKey(curMap), String(game.wave)); } catch (e) { /* storage blocked */ } $('o-best').textContent = `The longest the Empire has held at ${mapDef.name}.`; }
   else $('o-best').textContent = `Furthest stand at ${mapDef.name}: wave ${best}.`;
+  if (game.earned) $('o-best').textContent += ` ${game.earned.toLocaleString('en')} laurels earned.`; saveProfile();
   show('scr-over'); $('hud').hidden = true;
   narrate('over', { delay: 0.8 });
 }
 function toTitle() {
+  toggleAdmin(false); admin.speed = 1; admin.freeze = false; saveProfile();
   $('cine').hidden = true; $('objmark').hidden = true; $('hud').hidden = true;
   if (curMap && MAPS[curMap].story) curMap = null;
   show('scr-title'); applyTitleSel();
@@ -6148,7 +6832,7 @@ $('cmd').addEventListener('click', (e) => {
 $('doc-close').addEventListener('click', () => closeDoc());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === cv;
-  if (!locked && game.state === 'playing' && !freeLook && !cmd.on) pauseGame();
+  if (!locked && game.state === 'playing' && !freeLook && !cmd.on && !admin.open) pauseGame();
 });
 document.addEventListener('pointerlockerror', () => { if (!cmd.on && cmd.k < 0.5) freeLook = true; });
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -6394,12 +7078,17 @@ const fpsPos = new THREE.Vector3(), cmdPos = new THREE.Vector3(), focusV = new T
 function frame(now) {
   requestAnimationFrame(frame);
   const rdt = Math.min(0.05, (now - last) / 1000); last = now;
-  const dt = cmd.on ? rdt * 0.35 : rdt; // time slows while you give orders
+  const dt = (cmd.on ? rdt * 0.35 : rdt) * admin.speed; // time slows while you give orders
+  gclock += dt;
   if (game.state === 'playing') {
     updateCommandCam(rdt);
-    updatePlayer(dt); updateWeapon(dt); updateMates(dt); updateZombies(dt);
-    updateShells(dt);
+    if (admin.ammo) { weapon.carts = MAX_CART; if (!weapon.reloading) weapon.rounds = GUNS[weapon.gun].cap; }
+    if (admin.god) player.hp = Math.max(player.hp, player.maxHp || 100);
+    updatePlayer(dt); updateWeapon(dt); updateMates(dt); updateZombies(admin.freeze ? 0 : dt);
+    updateShells(dt); classAura(dt);
     if (story.on) { updateCivs(dt); updateCarriage(dt); if (game.state === 'playing') updateStory(dt); } else updateWaves(dt);
+    if (!story.on && DYN()) dynAlways(dt);
+    if (admin.open) { admin.rT = (admin.rT || 0) - rdt; if (admin.rT <= 0) { admin.rT = 0.5; renderAdmin(); } }
     updateHUD(rdt);
   } else if (game.state === 'title' || game.state === 'over' || game.state === 'intro') {
     updateMates(dt);
@@ -6448,6 +7137,10 @@ function frame(now) {
   updateParticles(dt);
   renderer.clear();
   syncCrowd();
+  if (BOUND > 60) {
+    const fx = Math.round((cmd.on ? cmd.fx : player.x) / 4) * 4, fz = Math.round((cmd.on ? cmd.fz : player.z) / 4) * 4;
+    sun.position.set(fx + sunDirN.x * 80, sunDirN.y * 80, fz + sunDirN.z * 80); sun.target.position.set(fx, 0, fz); sun.target.updateMatrixWorld();
+  }
   renderer.render(scene, camera);
   if ((game.state === 'playing' || game.state === 'paused' || game.state === 'shop') && cmd.k < 0.05) { renderer.clearDepth(); renderer.render(vmScene, vmCam); }
 }
