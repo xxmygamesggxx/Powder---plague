@@ -242,6 +242,13 @@ body.touch #cmd-touchmode { display: inline-block; }
 #hud.story .gold { display: none; }
 #story-hud { margin-top: 12px; text-transform: none; letter-spacing: 0; }
 #story-hud .ch { font-family: var(--f-mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--brass); margin-bottom: 5px; }
+#doc { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(10, 8, 6, 0.72); padding: 16px; }
+.doc-page { max-width: 560px; width: 100%; max-height: 86vh; overflow: auto; background: #e8dfc8; color: #2a2118; padding: 28px 30px 22px; box-shadow: 0 18px 60px rgba(0,0,0,0.6); font-family: var(--f-italic, Georgia, serif); border: 1px solid #b9a984; }
+.doc-page h2 { margin: 0 0 14px; font-size: 22px; letter-spacing: 0.02em; color: #4a1712; }
+.doc-page p { margin: 0 0 10px; font-size: 15.5px; line-height: 1.5; }
+.doc-seal { font-size: 12px !important; text-transform: uppercase; letter-spacing: 0.16em; color: #7a6a52; }
+.doc-margin { font-style: italic; border-left: 3px solid #8a2a20; padding-left: 10px; color: #4a1712; }
+#doc-close { margin-top: 8px; }
 #objlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-family: var(--f-italic); font-style: italic; font-size: 15px; }
 #objlist li.done { color: rgba(234,223,196,.42); text-decoration: line-through; }
 #objlist li.now { color: var(--parchment); }
@@ -473,6 +480,14 @@ body.touch #cmd-touchmode { display: inline-block; }
   </aside>
 </section>
 
+<div id="doc" hidden role="dialog" aria-modal="true" aria-labelledby="doc-title">
+  <div class="doc-page">
+    <p class="doc-seal">Found in a locked strongbox</p>
+    <h2 id="doc-title"></h2>
+    <div id="doc-body"></div>
+    <button type="button" class="btn" id="doc-close">Put it away</button>
+  </div>
+</div>
 <section id="scr-done" class="screen" hidden>
   <div>
     <p class="eyebrow" id="d-eyebrow">Chapter I complete</p>
@@ -1724,7 +1739,7 @@ function createMate(slot, name, x, z, fx = 0, fz = -1, kind = 'gren') {
   const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = -Math.PI / 2; ring.visible = false; scene.add(ring);
   const m = { kind, slot, name, x, z, y: 0, gy: 0, lvl: 0, hl: 0, dx: fx, dz: fz, hp: UNITS[kind].hp, maxHp: UNITS[kind].hp, gun: kind === 'cav' ? 'carbine' : 'musket', sword: kind === 'cav' ? 'heavy' : 'sabre', rounds: 1, reloadT: 0, aimT: 0, aimNeed: rand(0.4, 0.9),
     target: null, close: null, closeD: 99, scanT: rand(0, 0.3), swingT: 0, swingCd: 0, swingHit: false, gold: 0, kills: 0,
-    dead: false, deadT: 0, phase: rand(0, 6), moving: 0, mesh, ring, mode: 'port',
+    dead: false, deadT: 0, phase: rand(0, 6), moving: 0, mesh, ring, mode: 'port', crewHp: kind === 'gun' ? 100 : 0,
     order: 'hold', hx: x, hz: z, hfx: fx, hfz: fz, vgroup: 0, volleyDelay: -1, chargeCd: 0, lunge: 0, sel: false,
     p: { gx: 0.06, gy: 0.32, gz: 0.24, grx: -1.05, gry: 0, grz: 0.45, aL: -1, aLz: 0.5, aR: -0.7 } };
   if (kind !== 'gun') { fillMateGun(mesh.userData.gun, m.gun); fillMateSword(mesh.userData.sword, m.sword); }
@@ -1801,7 +1816,7 @@ function resetCommon() {
   for (const m of mates) removeMate(m);
   mates.length = 0;
   removeCivs(); hideCarriage(); clearShells();
-  player.carry = false; player.manning = null; manGun = null; vmCarry.visible = false; endC.on = false;
+  player.carry = false; player.manning = null; player.deck = null; manGun = null; vmCarry.visible = false; endC.on = false;
   unitCount.gren = unitCount.cav = unitCount.gun = 0; game.deploy = false; $('cmd-start').hidden = true;
   Object.assign(player, { x: 0, z: 6, y: 0, gy: 0, lvl: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: -0.05, hp: 100, st: 100, bandages: 3, alive: true, healT: 0, deathT: 0, crouch: false, gold: 0, eye: 1.65 });
   Object.assign(weapon, { slot: 'gun', nextSlot: null, switchT: 0, gun: 'musket', sword: 'sabre', rounds: 1, carts: 24, reloading: false, stage: 0, stageT: 0, aim: 0, aiming: false, recoil: 0, thrustT: 0, shoveT: 0, swingT: 0 });
@@ -2033,6 +2048,12 @@ function damagePlayer(dmg, z) {
 }
 function damageMate(m, dmg) {
   if (m.dead) return;
+  if (m.kind === 'gun' && m.crewHp > 0) {
+    m.crewHp -= dmg;
+    const { pan, d } = panFrom(m.x, m.z); sfx('mateHurt', pan, clamp(0.6 * (1 - d / 40), 0.03, 0.6));
+    if (m.crewHp <= 0) { m.crewHp = 0; setCrew(m, false); feed(`${m.name}: the crew is down. The gun is silent.`); }
+    return;
+  }
   m.hp -= dmg;
   const { pan, d } = panFrom(m.x, m.z);
   sfx('mateHurt', pan, clamp(0.6 * (1 - d / 40), 0.03, 0.6));
@@ -2051,6 +2072,7 @@ function updatePlayer(dt) {
     if (p.deathT > 2.2 && game.state === 'playing') gameOver();
     return;
   }
+  if (p.deck) { _v.set(-4.5, 0, 0); p.deck.g.localToWorld(_v); p.x = _v.x; p.z = _v.z; p.lvl = 0; p.gy = p.y = 1.75 + p.deck.g.position.y; p.vx = p.vz = 0; p.yaw += ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * 1.6 * dt; return; }
   if (p.manning) { const tr2 = ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)), tp2 = ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)); p.yaw += tr2 * 1.6 * dt; p.pitch = clamp(p.pitch + tp2 * 1.2 * dt, -0.6, 0.3); updateManned(dt); settle(p); p.y = p.gy; return; }
   const ctl = cmd.on ? 0 : 1;
   const tr = ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * ctl, tp = ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * ctl;
@@ -2437,6 +2459,17 @@ function updateMates(dt) {
     m.mesh.position.set(m.x, m.y || 0, m.z);
     m.mesh.rotation.y = Math.atan2(m.dx, m.dz);
     m.mesh.rotation.x = 0;
+    if ((m.order === 'hold' || m.order === 'volley') && Math.hypot(m.hx - m.x, m.hz - m.z) < 1.5) {
+      for (const g of mates) if (g.kind === 'gun' && !g.dead && g.crewHp <= 0 && Math.abs((g.y || 0) - (m.y || 0)) < 1 && Math.hypot(g.x - m.x, g.z - m.z) < 2.4) { m.recrew = g; break; }
+    }
+  }
+  // grenadiers who reached a silent gun leave the line and serve it
+  for (let i = mates.length - 1; i >= 0; i--) {
+    const m = mates[i], g = m.recrew; if (!g) continue;
+    m.recrew = null;
+    if (m.dead || g.dead || g.crewHp > 0) continue;
+    g.crewHp = 100; setCrew(g, true); removeMate(m); mates.splice(i, 1);
+    feed(`${m.name} takes over ${g.name}.`); sfx('order');
   }
   for (let i = 0; i < mates.length; i++) {
     const a = mates[i]; if (a.dead) continue;
@@ -3046,7 +3079,7 @@ function updateHUD(dt) {
       li.className = (m.dead ? 'dead' : m.hp < 35 ? 'low' : '') + (m.sel ? ' sel' : '');
       li.children[0].textContent = m.name;
       li.children[1].firstChild.style.transform = `scaleX(${m.hp / (m.maxHp || 100)})`;
-      li.children[2].textContent = m.dead ? 'fallen' : m.mode === 'reload' ? 'loading' : m.mode === 'sword' ? 'melee' : ORDERS[m.order].short;
+      li.children[2].textContent = m.dead ? (m.gone ? 'aboard' : 'fallen') : m.mode === 'silent' ? 'silent' : m.mode === 'reload' ? 'loading' : m.mode === 'sword' ? 'melee' : ORDERS[m.order].short;
     });
     setText('guard-count', `${standing} standing`);
     setText('cmd-sel', `${selected().length} selected`);
@@ -3100,7 +3133,7 @@ function createCiv(def, x, z) {
   civs.push(c); return c;
 }
 function removeCivs() { for (const c of civs) scene.remove(c.mesh); civs.length = 0; }
-function civTargetable(c) { return !c.dead && (c.state === 'follow' || c.state === 'toChurch' || c.state === 'toCarriage' || c.state === 'work' || c.state === 'goto' || c.state === 'safe'); }
+function civTargetable(c) { return !c.dead && (c.state === 'follow' || c.state === 'toChurch' || c.state === 'toCarriage' || c.state === 'work' || c.state === 'goto' || c.state === 'safe' || c.state === 'toShip' || c.state === 'flee'); }
 function damageCiv(c, dmg) {
   if (!civTargetable(c)) return;
   c.hp -= dmg;
@@ -3116,7 +3149,7 @@ function updateCivs(dt) {
   for (const c of civs) {
     const u = c.mesh.userData, sc = c.mesh.scale.x;
     if (c.dead) { c.deadT += dt; c.mesh.rotation.x = -Math.PI / 2 * Math.min(1, Math.pow(c.deadT / 0.6, 2)); continue; }
-    if (c.state === 'church') { c.mesh.visible = false; continue; }
+    if (c.state === 'church' || c.state === 'aboardShip' || c.state === 'away') { c.mesh.visible = false; continue; }
     c.mesh.visible = true;
     if (c.state === 'lying') { c.mesh.position.set(c.x, 0.2, c.z); c.mesh.rotation.set(-Math.PI / 2, c.phase, 0); continue; }
     if (c.state === 'aboard') {
@@ -3157,6 +3190,8 @@ function updateCivs(dt) {
       tx = SB.churchDoor.x; tz = SB.churchDoor.z + 1;
       if (Math.hypot(tx - c.x, tz - c.z) < 1.6) { c.state = 'church'; continue; }
     } else if (c.state === 'work') { tx = c.wx; tz = c.wz; arrive = 0.4; }
+    else if (c.state === 'toShip') { tx = c.gx; tz = c.gz; arrive = 0.2; }
+    else if (c.state === 'flee') { tx = c.gx; tz = c.gz; arrive = 0.5; if (Math.hypot(tx - c.x, tz - c.z) < 2) { c.state = 'away'; continue; } }
     else if (c.state === 'goto' || c.state === 'safe') { tx = c.gx; tz = c.gz; arrive = 0.6; if (c.state === 'goto' && Math.hypot(tx - c.x, tz - c.z) < 0.8) c.state = 'safe'; }
     else if (c.state === 'toCarriage') {
       tx = carriage.x - carriage.dx * 2.5; tz = carriage.z - carriage.dz * 2.5;
@@ -3518,6 +3553,8 @@ function storyMelee(dmg) {
 }
 function storyAmbient(dt) {
   if (CH && CH.n === 2) { ch2Spawn(dt, story.amb); return; }
+  if (CH && CH.n === 3) { ch3Spawn(dt, story.amb); return; }
+  if (CH && CH.n === 4) { ch4Spawn(dt, story.amb); return; }
   const A = story.amb; if (!A) return;
   A.t -= dt; if (A.t > 0) return; A.t = A.every;
   const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
@@ -3759,7 +3796,7 @@ function updateStory(dt) {
   let use = null;
   if (r.use && player.alive && !cmd.on) {
     let bd = 1e9;
-    for (const u of r.use) { const d = Math.hypot(u.x - player.x, u.z - player.z); if (d < (u.r || 2.2) && d < bd) { bd = d; use = u; } }
+    for (const u of r.use) { if (u.lvl !== undefined && (player.lvl || 0) !== u.lvl) continue; const d = Math.hypot(u.x - player.x, u.z - player.z); if (d < (u.r || 2.2) && d < bd) { bd = d; use = u; } }
   }
   const same = use && story.use && use.label === story.use.label && use.x === story.use.x && use.z === story.use.z;
   if (!same) story.holdT = 0;
@@ -3939,6 +3976,8 @@ const MAPS = {
   crossroads: { name: 'Windmill Crossroads', blurb: 'Open fields, hedgerows and a turning mill. Long sightlines for volleys, and nowhere to hide.', build: buildCrossroads, atmos: 'noon', start: [0, 13, 0], view: [0, 4, 13, 6] },
   river: { name: 'River Crossing', blurb: 'A stone bridge and a plank footbridge over the Aube. Hold the crossings or be cut off.', build: buildRiver, atmos: 'mist', start: [0, 14, 0], view: [0, 3, 12, 4.5] },
   fort: { name: 'The Star Fort', blurb: 'Hold a bastioned fort against far more of them. They batter the gate and climb their own dead to reach the walls.', build: buildFort, atmos: 'dusk', start: [0, 6, Math.PI], view: [0, 0, 30, 15] },
+  coast: { name: 'The coastal fortress', story: true, build: buildCoast, atmos: 'mist', start: [0, 56, 0], view: [0, 30, 26, 11] },
+  england: { name: 'The English port', story: true, build: buildEngland, atmos: 'mist', start: [0, 40, 0], view: [0, 0, 30, 12] },
   saxony: { name: 'The Elbe crossing', story: true, build: buildSaxony, atmos: 'overcast', start: [0, 52, 0], view: [0, 40, 14, 5] },
   burning: { name: 'Saint-Aubin', story: true, build: buildBurning, atmos: 'night', start: [0, 52, 0], view: [0, 47, 12, 4.5] },
 };
@@ -3949,7 +3988,7 @@ function loadMap(id) {
   for (const g of mapGeos) g.dispose(); mapGeos.length = 0;
   for (const m of mapMats) { if (m.map) m.map.dispose(); m.dispose(); } mapMats.length = 0;
   colliders.length = 0; spawnPoints.length = 0; fires.length = 0; animated.length = 0;
-  cartPos.x = cartPos.z = 9999; SB = null; FORT = null; SX = null; hideCarriage(); clearShells();
+  cartPos.x = cartPos.z = 9999; SB = null; FORT = null; SX = null; SC = null; SE = null; hideCarriage(); clearShells();
   tops.length = 0; ramps.length = 0; WALL_H = 4;
   curMap = id; mapDef = MAPS[id];
   mapDef.build(); setAtmos(ATMOS[mapDef.atmos]); rebuildNav();
@@ -4161,6 +4200,7 @@ const pileGeo = new THREE.ConeGeometry(1.8, 1, 7);
 function updateCannonUnit(m, dt, P, followers) {
   const u = m.mesh.userData;
   if (m.order === 'charge' || m.order === 'attack') { m.order = 'hold'; m.hx = m.x; m.hz = m.z; m.hl = m.lvl || 0; m.hfx = m.dx; m.hfz = m.dz; }
+  if (m.crewHp <= 0) { m.mode = 'silent'; m.target = null; m.moving = 0; m.mesh.position.set(m.x, m.y, m.z); return; }
   m.scanT -= dt;
   if (m.scanT <= 0) {
     m.scanT = rand(0.5, 0.8);
@@ -4206,6 +4246,10 @@ function updateCannonUnit(m, dt, P, followers) {
   m.phase += dt * sp * 2.6; u.cu.legL.rotation.x = Math.sin(m.phase) * 0.5 * (sp > 0 ? 1 : 0); u.cu.legR.rotation.x = -u.cu.legL.rotation.x;
   m.mesh.position.set(m.x, m.y, m.z); m.mesh.rotation.set(0, m.yaw, 0);
 }
+function setCrew(m, up) {
+  const c = m.mesh.userData.crew; if (!c) return;
+  c.rotation.x = up ? 0 : -Math.PI / 2; c.position.y = up ? 0 : 0.18;
+}
 function fireCannon(m) {
   const z = m.target; m.rounds = 0; m.recoil = 1;
   const u = m.mesh.userData; m.mesh.updateMatrixWorld(true); u.tip.getWorldPosition(_v2);
@@ -4248,19 +4292,22 @@ function explode(x, y, z, by) {
 
 /* ---------------- Siege: the star fort ---------------- */
 let FORT = null;
-function buildFort() {
-  groundMesh(84, 90, 60);
+// the walls, gate and stairs of a star fort centred at (ox, oz); seaGate opens a second gateway in the north curtain
+function fortWalls(ox, oz, opts = {}) {
   WALL_H = 4.2;
   const H = WALL_H, T = 3.6, stone = mat(0x8f877a), cap = mat(0x6f685e);
-  strip(0, 20, 0, 64, 6); disc(0, 0, 10, 0.02, [104, 98, 88]);
   // the trace: four arrowhead bastions joined by curtain walls, the gate in the middle of the south curtain
-  const O = [[20, 13], [26, 13], [32, 32], [13, 26], [13, 20], [2.7, 20], [-2.7, 20], [-13, 20], [-13, 26], [-32, 32], [-26, 13], [-20, 13], [-20, -13], [-26, -13], [-32, -32], [-13, -26], [-13, -20], [13, -20], [13, -26], [32, -32], [26, -13], [20, -13]];
+  const base = [[20, 13], [26, 13], [32, 32], [13, 26], [13, 20], [2.7, 20], [-2.7, 20], [-13, 20], [-13, 26], [-32, 32], [-26, 13], [-20, 13], [-20, -13], [-26, -13], [-32, -32], [-13, -26], [-13, -20]];
+  if (opts.seaGate) base.push([-2.7, -20], [2.7, -20]);
+  base.push([13, -20], [13, -26], [32, -32], [26, -13], [20, -13]);
+  const O = base.map(([x, z]) => [x + ox, z + oz]);
   const inside = (x, z) => { let c = false; for (let i = 0, j = O.length - 1; i < O.length; j = i++) { const [xi, zi] = O[i], [xj, zj] = O[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
-  FORT = { bins: [], gate: null, inside };
+  FORT = { bins: [], gate: null, inside, ox, oz };
+  const gapAt = (a, b) => Math.abs(Math.abs(a[0] - ox) - 2.7) < 1e-6 && Math.abs(Math.abs(b[0] - ox) - 2.7) < 1e-6 && a[1] === b[1];
   const segs = [];
   for (let i = 0; i < O.length; i++) {
     const a = O[i], b = O[(i + 1) % O.length];
-    if (a[0] === 2.7 && b[0] === -2.7) continue;
+    if (gapAt(a, b)) continue;
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     let nx = -uz, nz = ux;
     if (!inside(mx + nx * 0.5, mz + nz * 0.5)) { nx = -nx; nz = -nz; }
@@ -4281,7 +4328,7 @@ function buildFort() {
   }
   // the dead storm a handful of places, so their heaps build up there
   FORT.storm = FORT.bins.filter((b, i) => i % Math.max(1, Math.floor(FORT.bins.length / 8)) === 3).slice(0, 8);
-  // fill the corners where two walls meet (not beside the gateway)
+  // fill the corners where two walls meet (not beside the gateways)
   for (let i = 0; i < segs.length; i++) {
     const s1 = segs[i], s2 = segs[(i + 1) % segs.length];
     if (s1.b !== s2.a) continue;
@@ -4291,23 +4338,28 @@ function buildFort() {
     addMesh(boxGeo(T, H, T), stone, cx, H / 2, cz).rotation.y = -ang;
     addTop(cx, cz, T - 0.4, T - 0.4, ang);
   }
-  // the gate: an arch you can walk over, and two heavy doors the dead can batter down
-  const gz = 20;
-  addMesh(boxGeo(5.4, 0.9, T), stone, 0, H - 0.45, gz - T / 2);
-  addMesh(boxGeo(5.4, 0.35, 0.3), cap, 0, H + 0.175, gz - 0.15);
-  for (const gx of [-1.5, 1.5]) addMesh(boxGeo(1.1, 0.9, 0.3), cap, gx, H + 0.8, gz - 0.15);
-  addTop(0, gz - T / 2 - 0.15, 7.2, T - 0.3, 0);
-  FORT.gate = { hp: 4200, max: 4200, broken: false, leaves: [], x: 0, z: gz + 1.4, hitT: 0 };
+  // arches over the gateways, walkable on top
+  const arch = (gz, out) => {
+    addMesh(boxGeo(5.4, 0.9, T), stone, ox, H - 0.45, gz - out * T / 2);
+    addMesh(boxGeo(5.4, 0.35, 0.3), cap, ox, H + 0.175, gz - out * 0.15);
+    for (const gx of [-1.5, 1.5]) addMesh(boxGeo(1.1, 0.9, 0.3), cap, ox + gx, H + 0.8, gz - out * 0.15);
+    addTop(ox, gz - out * (T / 2 + 0.15), 7.2, T - 0.3, 0);
+  };
+  // the main gate: two heavy doors the dead can batter down
+  const gz = 20 + oz;
+  arch(gz, 1);
+  if (opts.seaGate) arch(-20 + oz, -1);
+  FORT.gate = { hp: 4200, max: 4200, broken: false, leaves: [], x: ox, z: gz + 1.4, hitT: 0 };
   for (const side of [-1, 1]) {
-    const g = new THREE.Group(); g.position.set(side * 2.7, 0, gz - 0.45); world.add(g);
+    const g = new THREE.Group(); g.position.set(ox + side * 2.7, 0, gz - 0.45); world.add(g);
     block(-side * 1.35, 1.7, 0, 2.7, 3.4, 0.24, mat(0x4a3424), true, g);
     block(-side * 1.35, 0.9, 0.14, 2.6, 0.14, 0.05, mat(0x2d3033), true, g); block(-side * 1.35, 2.5, 0.14, 2.6, 0.14, 0.05, mat(0x2d3033), true, g);
     FORT.gate.leaves.push(g);
   }
-  FORT.gate.col = addCollider(0, gz - 0.45, 5.4, 0.7, 3.4, 'gate'); FORT.gate.col.fort = true;
+  FORT.gate.col = addCollider(ox, gz - 0.45, 5.4, 0.7, 3.4, 'gate'); FORT.gate.col.fort = true;
   // four stairs up to the walls
   for (const [x0, z0, x1, z1, dir] of [[6.2, -16.7, 9.8, -12, '-z'], [-9.8, 12, -6.2, 16.7, '+z'], [12, -9.8, 16.7, -6.2, '+x'], [-16.7, 6.2, -12, 9.8, '-x']]) {
-    const r = addRamp(x0, z0, x1, z1, dir), alongZ = dir[1] === 'z', n = 10; r.steps = n;
+    const r = addRamp(x0 + ox, z0 + oz, x1 + ox, z1 + oz, dir), alongZ = dir[1] === 'z', n = 10; r.steps = n;
     for (let k = 0; k < n; k++) {
       const h = (k + 1) / n * H;
       if (alongZ) { const len = (r.z1 - r.z0) / n, za = dir[0] === '+' ? r.z0 + len * k : r.z1 - len * (k + 1); block((r.x0 + r.x1) / 2, h / 2, za + len / 2, r.x1 - r.x0, h, len, stone); }
@@ -4316,6 +4368,12 @@ function buildFort() {
     if (alongZ) for (const sx of [r.x0 - 0.15, r.x1 + 0.15]) addCollider(sx, (r.z0 + r.z1) / 2, 0.3, r.z1 - r.z0, 1.1);
     else for (const sz of [r.z0 - 0.15, r.z1 + 0.15]) addCollider((r.x0 + r.x1) / 2, sz, r.x1 - r.x0, 0.3, 1.1);
   }
+}
+function buildFort() {
+  groundMesh(84, 90, 60);
+  strip(0, 20, 0, 64, 6); disc(0, 0, 10, 0.02, [104, 98, 88]);
+  fortWalls(0, 0);
+  const H = WALL_H;
   // inside: barracks, a powder magazine, the colours, the ammunition cart
   solid(-11, -11, 7, 4.5, 3.6, mat(0xa89c84)); const r1 = roofMesh(7, 4.5, 2, 0x5b3b2d); r1.position.set(-11, 3.6, -11); world.add(r1);
   block(-11, 1, -8.72, 1.1, 2, 0.1, doorMat, false);
@@ -4345,7 +4403,9 @@ function assaultOf(z) {
   if (z.as && !(z.as.gate && FORT.gate.broken)) return z.as;
   if (!FORT.gate.broken && Math.random() < 0.5) z.as = { gate: true, x: rand(-2, 2), z: FORT.gate.z + rand(0, 1) };
   else {
-    const near = FORT.storm.map((b) => [Math.hypot(b.x - z.x, b.z - z.z), b]).sort((a, b) => a[0] - b[0]).slice(0, 2);
+    // where the wall is already broken, most of them make for the rubble
+    const br = FORT.storm.filter((b) => b.breach), pool = br.length && Math.random() < 0.7 ? br : FORT.storm;
+    const near = pool.map((b) => [Math.hypot(b.x - z.x, b.z - z.z), b]).sort((a, b) => a[0] - b[0]).slice(0, 2);
     const b = pick(near)[1]; z.as = { bin: b, x: b.x + rand(-0.8, 0.8), z: b.z + rand(-0.8, 0.8) };
   }
   return z.as;
@@ -4534,7 +4594,7 @@ function setCarry(on) {
   vmCarry.visible = on;
 }
 function mountGun(g) {
-  manGun = g; player.manning = g; mouseAim = false; weapon.reloading = false;
+  manGun = g; player.manning = g; player.lvl = g.lvl || 0; mouseAim = false; weapon.reloading = false;
   vmGun.visible = false; vmSword.visible = false;
   player.yaw = g.yaw + Math.PI; player.pitch = -0.12;
   if (g.mesh.userData.crew) g.mesh.userData.crew.visible = false;
@@ -4861,6 +4921,647 @@ CHAPTERS.push(CH1, CH2,
   stub(4, 'IV', 'Across the Channel', 'England, 1815. The infection has crossed the sea.'),
   stub(5, 'V', 'The Last Stand', 'Paris, 1815. Napoléon holds the Arc de Triomphe for twenty waves.'));
 
+
+/* ---------------- Chapter III map: the coastal fortress ---------------- */
+let SC = null;
+const SHIP_NAMES = ['La Constance', 'Le Vengeur', 'Le Hardi'];
+function buildShip(name) {
+  const g = new THREE.Group(); world.add(g);
+  const hull = mat(0x3a2a1e), hull2 = mat(0x1d1714), deck = mat(0x7a6448), sail = mat(0xe6dfcc, { side: THREE.DoubleSide }), wood = mat(0x5a432c);
+  block(0, 0.4, 0, 15, 2.4, 4.6, hull, true, g);
+  block(0, 1.65, 0, 15.2, 0.14, 4.8, hull2, true, g);
+  block(0, 1.62, 0, 14.6, 0.08, 4.2, deck, false, g);
+  block(7.8, 1.0, 0, 1.8, 2.0, 3.4, hull, true, g); block(-7.6, 2.0, 0, 2.2, 1.6, 4.4, hull, true, g);
+  for (const sz of [-2.3, 2.3]) block(0, 2.05, sz, 15, 0.7, 0.14, hull2, true, g);
+  for (let i = -5; i <= 5; i += 2.5) block(i, 1.0, 2.33, 0.5, 0.4, 0.05, mat(0x15120f), false, g);
+  const b = block(10, 2.2, 0, 4, 0.18, 0.18, wood, true, g); b.rotation.z = 0.35;
+  const sails = [];
+  for (const [mx, h] of [[3.5, 13], [-2.5, 11.5]]) {
+    block(mx, 1.6 + h / 2, 0, 0.28, h, 0.28, wood, true, g);
+    for (const [y, w] of [[h * 0.55, 6.5], [h * 0.85, 4.8]]) {
+      block(mx, 1.6 + y, 0, 0.16, 0.16, w, wood, true, g);
+      const sl = block(mx + 0.2, 1.6 + y - 1.2, 0, 0.05, 2.4, w - 0.5, sail, true, g); sl.scale.y = 0.25; sl.position.y = 1.6 + y - 0.3; sails.push({ sl, y: 1.6 + y });
+    }
+  }
+  [0x1d3a8a, 0xe9e4d6, 0xb2242a].forEach((c, i) => block(-8.6, 3.4, -0.5 + i * 0.5, 0.04, 0.8, 0.5, mat(c, { side: THREE.DoubleSide }), false, g));
+  return { g, sails, name };
+}
+function buildCoast() {
+  const OX = 0, OZ = 12;
+  SC = { ships: [], tower: { x: 34, z: -29 }, winch: { x: 4.6, z: 26.2 }, gunSpot: { x: 0, z: 30.3 }, garrison: [], breached: false, lit: false,
+    spawnLand: [[-56, -12], [56, -12], [-56, 12], [56, 14], [-52, 40], [52, 40], [0, 58], [-26, 58], [26, 58]], spawnQuay: [[-58, -29], [58, -28]] };
+  groundMesh(84, 90, 60);
+  strip(0, 32, 0, 64, 6); strip(0, -8, 0, -30, 5, 0.012); strip(-60, -29.5, 60, -29.5, 11, 0.012, [112, 106, 96]);
+  // the sea and the quay
+  const wm = mm(new THREE.MeshLambertMaterial({ color: 0x24404e }));
+  addMesh(mg(new THREE.PlaneGeometry(260, 120)), wm, 0, 0.02, -96, false).rotation.x = -Math.PI / 2;
+  const ft = makeTex(120, 150, 170, 90, 900, 1); ft.repeat.set(26, 12);
+  addMesh(mg(new THREE.PlaneGeometry(260, 120)), mm(new THREE.MeshBasicMaterial({ map: ft, transparent: true, opacity: 0.14, depthWrite: false })), 0, 0.035, -96, false).rotation.x = -Math.PI / 2;
+  animated.push((dt) => { ft.offset.x -= dt * 0.01; ft.offset.y += dt * 0.006; });
+  addCollider(0, -63, 140, 54, 0.4, 'water');
+  const stoneM = mat(0x7e786e);
+  block(0, 0.25, -35.5, 124, 0.5, 1.1, stoneM, false);
+  for (let x = -54; x <= 54; x += 9) { block(x, 0.55, -35.2, 0.4, 0.6, 0.4, mat(0x2d3033)); }
+  fortWalls(OX, OZ, { seaGate: true });
+  disc(OX, OZ, 10, 0.02, [104, 98, 88]);
+  // inside: the barracks, the magazine, the colours, the winch for the main gate
+  solid(-11, 1, 7, 4.5, 3.6, mat(0xa89c84)); const r1 = roofMesh(7, 4.5, 2, 0x5b3b2d); r1.position.set(-11, 3.6, 1); world.add(r1);
+  solid(11, 23, 4, 4, 3, mat(0x7a756c)); const r2 = roofMesh(4, 4, 1.4, 0x4a4643); r2.position.set(11, 3, 23); world.add(r2);
+  tricolour(0, -2);
+  solid(SC.winch.x, SC.winch.z + 1.2, 1.4, 0.9, 1.1, mat(0x4a3a2a)); block(SC.winch.x, 1.3, SC.winch.z + 1.2, 1.6, 0.2, 0.2, mat(0x2d3033), false);
+  // the sea gate's portcullis, down until the fleet is called
+  SC.port = new THREE.Group(); SC.port.position.set(0, 0, -8.45); world.add(SC.port);
+  for (let x = -2.4; x <= 2.4; x += 0.6) block(x, 1.7, 0, 0.08, 3.4, 0.08, mat(0x1d1d20), true, SC.port);
+  for (let y = 0.4; y < 3.4; y += 0.6) block(0, y, 0, 5.2, 0.08, 0.08, mat(0x1d1d20), true, SC.port);
+  SC.portC = addCollider(0, -8.45, 5.4, 0.6, 3.4, 'portcullis'); SC.portC.fort = true;
+  crate(-4.5, 26); barrel(-5.4, 25.4); crate(-14, 14); barrel(14, 10);
+  // a fortress gun over the main gate that you can lay yourself
+  const gm = buildCannon(); gm.position.set(SC.gunSpot.x, WALL_H, SC.gunSpot.z); world.add(gm); gm.userData.crew.visible = false;
+  SC.gun = { x: SC.gunSpot.x, z: SC.gunSpot.z, yaw: 0, mesh: gm, reload: 0, recoil: 0, lvl: 1 };
+  // the harbour: warehouses, a crane, three ships at the quay, and the signal tower on the headland
+  house(-40, -24, 9, 6, 5, { face: 'n' }); house(-24, -23, 7, 5, 4.4, { face: 'n' }); house(18, -24, 8, 5, 4.6, { face: 'n' });
+  block(-8, 3, -33, 0.4, 6, 0.4, mat(0x4a3424)); const jib = block(-8, 6, -35, 0.25, 0.25, 4.4, mat(0x4a3424)); jib.rotation.x = 0.2; addCollider(-8, -33, 0.6, 0.6, 6);
+  crate(-14, -31); crate(-14.9, -31.4, 0.8); barrel(10, -31); barrel(10.8, -31.6); crate(-30, -31); barrel(28, -31);
+  [-26, 0, 26].forEach((x, i) => {
+    const sh = buildShip(SHIP_NAMES[i]); sh.g.position.set(x, 0, -45); sh.x = x; sh.state = 'moored'; sh.leaveAt = [45, 110, 80][i]; sh.v = 0; sh.aboard = 0;
+    block(x, 0.55, -38.6, 1.6, 0.12, 5.4, mat(0x6b5236), false).rotation.x = -0.18;
+    SC.ships.push(sh);
+  });
+  const T = SC.tower;
+  solid(T.x, T.z, 4.4, 4.4, 13, mat(0x8a857b)); block(T.x, 13.3, T.z, 5.2, 0.6, 5.2, mat(0x6f685e));
+  for (const [dx, dz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) block(T.x + dx, 14.2, T.z + dz, 0.6, 1.2, 0.6, mat(0x6f685e));
+  SC.brazier = block(T.x, 13.9, T.z, 1.4, 0.6, 1.4, mat(0x2d3033));
+  block(T.x - 2.25, 1.2, T.z, 0.1, 2.4, 1.2, doorMat, false);
+  spawnPoints.push(...SC.spawnLand);
+  forest(80, (x, z) => z > -18 && Math.max(Math.abs(x), Math.abs(z - 12)) >= 40 && !(Math.abs(x) < 6 && z > 40), 0.3);
+}
+function openSeaGate() { if (!SC.portC) return; removeCollider(SC.portC); SC.portC = null; SC.port.position.y = 3.2; rebuildNav(); sfx('door'); }
+function openMainGate() {
+  const G = FORT.gate; if (G.broken) return;
+  G.broken = true; removeCollider(G.col);
+  G.leaves.forEach((g, i) => { g.rotation.y = i ? -1.45 : 1.45; });
+  rebuildNav();
+}
+function closeMainGate() {
+  const G = FORT.gate;
+  G.leaves.forEach((g) => { g.rotation.y = 0; g.rotation.x = 0; g.position.y = 0; });
+  if (G.broken) { G.broken = false; colliders.push(G.col); rebuildNav(); }
+  G.hp = G.max;
+}
+// two sections of the curtain have been shaken loose by the earlier bombardment: rubble the dead can climb
+function breachWalls() {
+  if (SC.breached) return;
+  SC.breached = true;
+  const picks = [FORT.storm[1], FORT.storm[5]].filter(Boolean);
+  for (const b of picks) {
+    b.n = 12; b.breach = true;
+    const r = addMesh(mg(new THREE.ConeGeometry(2.4, WALL_H, 6)), mat(0x7a7366), b.x, WALL_H / 2, b.z); r.rotation.y = rand(0, 6);
+    for (let i = 0; i < 20; i++) emit('dust', b.x + rand(-2, 2), rand(0.5, 4), b.z + rand(-2, 2), rand(-3, 3), rand(1, 4), rand(-3, 3), rand(1, 2), 0.4, 2, 0x8a8070, 0.8);
+  }
+  sfx('crash'); player.shake = 0.5;
+}
+function insideFort(x, z) { return FORT && FORT.inside(x, z); }
+function ch3Spawn(dt, A) {
+  if (!A) return;
+  A.t -= dt; if (A.t > 0) return; A.t = A.every;
+  const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+  if (alive >= A.cap) return;
+  const pool = Math.random() < (A.quay || 0) ? SC.spawnQuay : SC.spawnLand;
+  const pts = pool.filter(([x, z]) => Math.hypot(x - player.x, z - player.z) > 24);
+  if (!pts.length) return;
+  const [x, z] = pick(pts), n = A.burst || (Math.random() < 0.5 ? 2 : 1);
+  for (let i = 0; i < n; i++) spawnZombieAt(Math.random() < A.runners ? 'runner' : Math.random() < (A.heavy || 0) ? 'cuirassier' : 'shambler', x + rand(-1.5, 1.5), z + rand(-1.5, 1.5));
+}
+function updateShips(dt) {
+  if (!SC) return;
+  for (const s of SC.ships) {
+    s.g.position.y = Math.sin(story.time * 0.8 + s.x) * 0.06;
+    s.g.rotation.x = Math.sin(story.time * 0.6 + s.x) * 0.012;
+    if (s.state === 'leaving') {
+      s.v = Math.min(3, s.v + dt * 0.35);
+      s.g.position.z -= s.v * dt; s.g.rotation.y = Math.min(0.25, (s.g.rotation.y || 0) + dt * 0.02);
+      for (const q of s.sails) q.sl.scale.y = Math.min(1, q.sl.scale.y + dt * 0.5), q.sl.position.y = q.y - 1.2 * q.sl.scale.y;
+      if (s.g.position.z < -110) s.state = 'gone';
+    }
+  }
+}
+// boarding: anyone who reaches a gangplank of a ship still at the quay goes aboard it
+const plankAt = (s) => ({ x: s.x, z: -35.2 });
+function shipFor(e) { for (const s of SC.ships) if (s.state === 'moored') { const p = plankAt(s); if (Math.hypot(e.x - p.x, e.z - p.z) < 2.6) return s; } return null; }
+function nearestShip(x, z) { let best = null, bd = 1e9; for (const s of SC.ships) if (s.state === 'moored') { const d = Math.hypot(s.x - x, -35 - z); if (d < bd) { bd = d; best = s; } } return best; }
+const CH3_STEPS = [
+  { title: 'Enter the fortress', desc: 'The dead are on the coast road. Get inside the walls.' },
+  { title: 'Secure the main gate', desc: 'Close the gate and kill whatever got in.' },
+  { title: 'Load and operate the fortress cannons', desc: 'Man the gun over the gate and break the column.' },
+  { title: 'Defend the walls', desc: 'The dead are climbing the damaged sections.' },
+  { title: 'Reach the signal tower', desc: 'Out through the sea gate to the headland.' },
+  { title: 'Fire the signal', desc: 'Light the beacon so the fleet can see it.' },
+  { title: 'Defend the harbour entrance', desc: 'Hold the quay until the ships are ready to take people off.' },
+  { title: 'Evacuate the survivors', desc: 'Get everyone aboard before the ships sail.' },
+];
+const CH3_FNS = [
+  { // enter
+    enter() { openMainGate(); story.amb = { cap: 14, every: 3, t: 2, runners: 0.15 }; feed('Commandant Ravel, from the walls: "Inside, captain, quickly! They are right behind you!"'); },
+    update(st) {
+      if (!st.fin && insideFort(player.x, player.z)) { st.fin = true; st.doneT = 1.5; }
+      return { sub: 'The gate is open', mark: st.fin ? null : { x: 0, z: 31, y: 3, label: 'Main gate' } };
+    },
+  },
+  { // secure the gate
+    enter(st) { st.queue = 18; st.spawnT = 0.5; story.amb = { cap: 30, every: 3, t: 3, runners: 0.2 }; },
+    update(st, dt) {
+      st.spawnT -= dt;
+      if (st.queue > 0 && st.spawnT <= 0) { st.spawnT = 0.5; st.queue--; spawnZombieAt(Math.random() < 0.3 ? 'runner' : 'shambler', rand(-4, 4), 56); }
+      const closed = !FORT.gate.broken;
+      const inside = zombies.filter((z) => !z.dead && insideFort(z.x, z.z)).length;
+      if (closed && !inside && !st.fin) { st.fin = true; story.amb = null; st.doneT = 2; feed('The gate is barred.'); }
+      const use = closed ? null : [{ x: SC.winch.x, z: SC.winch.z, r: 2.4, time: 3, label: 'Wind the gate shut', lvl: 0, done: () => { closeMainGate(); sfx('door'); sfx('thud'); } }];
+      return { sub: closed ? `Infected inside the walls: ${inside}` : 'The gate stands open', mark: closed ? null : { x: SC.winch.x, z: SC.winch.z, y: 2, label: 'Gate winch' }, use };
+    },
+  },
+  { // the fortress cannons
+    enter(st) { st.queue = 60; st.spawnT = 3; st.horde = []; story.amb = null; feed('Ravel: "A column on the coast road. Get on the gun over the gate!"'); },
+    update(st, dt) {
+      st.spawnT -= dt;
+      if (st.queue > 0 && st.spawnT <= 0) { st.spawnT = 0.45; st.queue--; st.horde.push(spawnZombieAt(Math.random() < 0.2 ? 'runner' : 'shambler', rand(-5, 5), 58 + rand(-2, 2), { tag: 'horde' })); }
+      const left = st.horde.filter((z) => !z.dead).length + st.queue;
+      if (!left && !st.fin) { st.fin = true; if (manGun) leaveGun(); st.doneT = 2.5; feed('The coast road is a field of dead.'); }
+      const use = manGun ? null : [{ x: SC.gun.x, z: SC.gun.z - 1.4, r: 2.6, time: 0.8, lvl: 1, label: 'Man the fortress gun', done: () => mountGun(SC.gun) }];
+      return { sub: `On the road: ${left}`, mark: manGun ? null : { x: SC.gun.x, z: SC.gun.z, y: WALL_H + 2, label: 'Gun over the gate' }, use };
+    },
+  },
+  { // defend the walls
+    enter(st) {
+      if (manGun) leaveGun();
+      breachWalls(); st.wave = 0; st.between = true; st.inter = 4; st.toSpawn = 0;
+      feed('Two sections of the wall have come down! They will climb the rubble. Send grenadiers to any gun whose crew falls.');
+    },
+    update(st, dt) {
+      const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+      if (st.between) {
+        st.inter -= dt;
+        if (st.inter <= 0 && st.wave < 3) { st.wave++; st.between = false; st.toSpawn = [80, 110, 140][st.wave - 1]; st.spawnT = 0.3; game.wave = 2 + st.wave; st.from = [pick(SC.spawnLand), pick(SC.spawnLand)]; banner(`Wave ${st.wave} of 3`, ['Over the rubble.', 'At the gate and the breaches.', 'Everything on the coast.'][st.wave - 1]); sfx('drum'); }
+        return { sub: st.wave >= 3 ? 'The walls hold' : `Wave ${st.wave + 1} of 3 in ${Math.ceil(Math.max(0, st.inter))}s`, mark: null };
+      }
+      st.spawnT -= dt;
+      // they come in dense rushes from two directions, enough to reach the walls through the fire
+      if (st.toSpawn > 0 && st.spawnT <= 0 && alive < 75) {
+        st.spawnT = 0.18;
+        for (let k = 0; k < 2 && st.toSpawn > 0; k++) {
+          st.toSpawn--;
+          if (Math.random() < 0.04) st.from[k % 2] = pick(SC.spawnLand);
+          const [x, z] = st.from[k % 2], r = Math.random();
+          spawnZombieAt(st.wave >= 2 && r < 0.07 ? 'cuirassier' : r < 0.28 ? 'runner' : 'shambler', x + rand(-3, 3), z + rand(-3, 3));
+        }
+      }
+      if (!st.toSpawn && !alive) {
+        st.between = true; st.inter = 9; player.bandages = Math.min(3, player.bandages + 1);
+        for (const m of mates) if (!m.dead) m.hp = Math.min(m.maxHp, m.hp + 40);
+        if (st.wave >= 3) { if (!st.fin) { st.fin = true; banner('The walls hold', 'For now.'); st.doneT = 3; } } else banner(`Wave ${st.wave} held`, 'Bind your wounds. Mend the gun crews.');
+      }
+      const silent = mates.filter((m) => m.kind === 'gun' && !m.dead && m.crewHp <= 0).length;
+      return { sub: `Wave ${st.wave} of 3 · ${alive + st.toSpawn} still coming${silent ? ` · ${silent} gun${silent > 1 ? 's' : ''} silent` : ''}`, mark: null };
+    },
+  },
+  { // to the signal tower
+    enter() { openSeaGate(); story.amb = { cap: 12, every: 4, t: 3, quay: 0.7, runners: 0.2 }; feed('Ravel: "The fleet cannot see us. Raise the sea gate, get to the tower and light the beacon."'); },
+    update(st) {
+      if (!st.fin && Math.hypot(player.x - SC.tower.x + 2.6, player.z - SC.tower.z) < 4.5) { st.fin = true; st.doneT = 0.8; }
+      return { sub: 'Through the sea gate', mark: { x: SC.tower.x, z: SC.tower.z, y: 15, label: 'Signal tower' } };
+    },
+  },
+  { // fire the signal
+    enter() { story.amb = { cap: 18, every: 3, t: 2, quay: 0.8, runners: 0.25 }; },
+    update(st, dt) {
+      const use = SC.lit ? null : [{ x: SC.tower.x - 2.8, z: SC.tower.z, r: 2.6, time: 4, label: 'Light the beacon', done: () => {
+        SC.lit = true; addFire(SC.tower.x, 14.5, SC.tower.z, 1.8); fireBurst(SC.tower.x, 14.4, SC.tower.z, 50, 1.5);
+        for (let i = 0; i < 4; i++) emit('flash', SC.tower.x + rand(-1, 1), 16 + i * 4, SC.tower.z, 0, 8, 0, 1.6, 0.6, 0.2, 0xff6a3a, 1);
+        alertZombies(SC.tower.x, SC.tower.z, 200); sfx('bell'); feed('The beacon is lit.');
+      } }];
+      if (SC.lit && !st.ans) { st.ansT = (st.ansT || 0) + dt; if (st.ansT > 4) { st.ans = true; sfx('cannon', 0, 0.25); setTimeout(() => sfx('cannon', -0.3, 0.2), 700); feed('A gun answers from the sea. The fleet has seen it.'); st.doneT = 3; } }
+      return { sub: SC.lit ? 'Watching the sea…' : 'Hold E at the foot of the tower', mark: SC.lit ? null : { x: SC.tower.x - 2.8, z: SC.tower.z, y: 2.6, label: 'Beacon' }, use };
+    },
+  },
+  { // hold the harbour
+    enter(st) { st.left = 75; story.amb = { cap: 40, every: 1.4, t: 1, quay: 0.55, runners: 0.25, burst: 2 }; for (const m of mates) if (!m.dead && m.kind === 'gren' && m.lvl === 0) m.order = 'follow'; feed('The ships are warping in to the quay. Hold until they are made fast.'); },
+    update(st, dt) {
+      st.left -= dt;
+      if (st.left <= 0 && !st.fin) { st.fin = true; st.doneT = 0.5; }
+      return { sub: `The ships are made fast in ${Math.ceil(Math.max(0, st.left))}s`, mark: { x: 0, z: -30, y: 2.6, label: 'Quay' } };
+    },
+  },
+  { // evacuate
+    enter(st) {
+      st.t0 = 0; story.amb = { cap: 48, every: 1.2, t: 1, quay: 0.6, runners: 0.3, burst: 2 };
+      for (const c of civs) if (!c.dead && c.state !== 'aboard') { c.state = 'toShip'; }
+      for (const m of mates) if (!m.dead && m.kind === 'gren') m.order = 'follow';
+      feed('Everyone to the ships! They sail on the tide, with us or without us.');
+    },
+    update(st, dt) {
+      // the townsfolk run for whichever ship is nearest and still at the quay
+      for (const c of civs) {
+        if (c.dead || c.state !== 'toShip') continue;
+        const s = nearestShip(c.x, c.z);
+        if (!s) { c.state = 'safe'; c.gx = c.x; c.gz = c.z; continue; }
+        c.gx = s.x; c.gz = -34.6;
+        if (shipFor(c)) { c.state = 'aboardShip'; c.ship = s; s.aboard++; c.mesh.visible = false; }
+      }
+      for (const m of mates) if (!m.dead && !m.ship && m.lvl === 0) { const s = shipFor(m); if (s && (player.deck === s || Math.hypot(m.x - player.x, m.z - player.z) < 12)) { m.ship = s; s.aboard++; m.mesh.visible = false; m.ring.visible = false; m.dead = true; m.gone = true; } }
+      if (!player.deck) { const s = shipFor(player); if (s) { player.deck = s; feed(`You are aboard ${s.name}.`); sfx('door'); } }
+      for (const s of SC.ships) if (s.state === 'moored' && st.t >= s.leaveAt) { s.state = 'leaving'; feed(`${s.name} casts off${s.aboard ? ` with ${s.aboard} aboard` : ''}.`); sfx('bugle'); }
+      if (player.deck && player.deck.state === 'leaving' && !st.fin) { st.fin = true; st.endT = 7; }
+      if (st.fin) { st.endT -= dt; if (st.endT <= 0 && game.state === 'playing') ch3Ending(); }
+      if (!player.deck && SC.ships.every((s) => s.state !== 'moored') && !st.fin) storyFail('Left on the quay', 'The last ship sailed without you.', 'over');
+      const next = SC.ships.filter((s) => s.state === 'moored').sort((a, b) => a.leaveAt - b.leaveAt)[0];
+      const saved = SC.ships.reduce((n, s) => n + s.aboard, 0);
+      const s0 = player.deck ? player.deck : nearestShip(player.x, player.z);
+      return { sub: next ? `${next.name} sails in ${Math.ceil(Math.max(0, next.leaveAt - st.t))}s · ${saved} aboard` : `${saved} aboard`, mark: player.deck || !s0 ? null : { x: s0.x, z: -35, y: 3, label: s0.name } };
+    },
+  },
+];
+function ch3Ending() {
+  const saved = SC.ships.reduce((n, s) => n + s.aboard, 0), shipsOut = SC.ships.filter((s) => s.state !== 'moored').length;
+  const s = player.deck; s.state = 'clear';
+  _v2.set(-4, 4, 6); s.g.localToWorld(_v2);
+  playEnding([
+    `${s.name} clears the harbour mouth with the dead still crowding the quay behind her.`,
+    'The beacon burns on above a fortress that is no longer anyone’s.',
+    'Below decks, the captain of an English packet has news. Across the Channel, England may still have an army.',
+  ], [_v2.x, _v2.y, _v2.z], [_v2.x + 2, _v2.y + 3, _v2.z - 6], [0, 2, -10], () => {
+    markChapterDone(3, { saved });
+    setDoneScreen({ eyebrow: 'Chapter III complete', title: 'The Last Fortress', lede: 'The last survivors escape by ship. They receive reports that England may still have functioning military forces.',
+      stats: [['Saved by the fleet', saved], ['Ships away', `${shipsOut} of 3`], ['Your kills', game.kills], ['Time', fmtTime(story.time)]] });
+  });
+}
+const TOWNSFOLK = [{ kind: 'woman', name: 'Madame Ravel' }, { kind: 'child', name: 'Jeanne Ravel' }, { kind: 'old', name: 'The harbour master' }, { kind: 'woman', name: 'A fisherwife' }, { kind: 'smith', name: 'The armourer' }, { kind: 'old', name: 'Father Anselme' }, { kind: 'child', name: 'A drummer boy' }, { kind: 'woman', name: 'A cantinière' }];
+const CH3 = {
+  n: 3, roman: 'III', title: 'The Last Fortress', key: 'c3', captain: true, who: 'Capt. Lucien Varenne', ready: true, map: 'coast',
+  blurb: 'France, 1814. A coastal fortress holds while a fleet waits offshore.',
+  intro: {
+    eyebrow: 'Chapter III · The Channel coast, 1814', button: 'Make for the fortress',
+    paras: ['The coastal fortress is one of the last places the army still holds. Its walls are battered, its guns are short of crews, and out past the harbour mouth a fleet is waiting for a signal.',
+      'The commandant has his orders: signal the ships and get everyone out before the dead break in. Your column is the last to arrive, and the coast road is already full of them.'],
+    manualTitle: 'At the fortress',
+    manual: [['Hold E', 'Wind the gate, man the gun over it, light the beacon'], ['Silent guns', 'If a gun’s crew falls, post a grenadier beside it and he will serve it'], ['The breaches', 'The dead climb the rubble. Hold the walls above them'], ['The ships', 'Each sails at its own time. Get aboard before the last one goes'], ['Checkpoints', 'At the walls, the tower, the harbour and the evacuation']],
+  },
+  steps: CH3_STEPS, fns: CH3_FNS, ck: [0, 3, 4, 6, 7],
+  ckPos: { 0: { x: 0, z: 56, yaw: 0 }, 3: { x: 0, z: 20, yaw: Math.PI }, 4: { x: 0, z: 0, yaw: 0 }, 6: { x: 22, z: -30, yaw: -Math.PI / 2 }, 7: { x: 0, z: -28, yaw: 0 } },
+  dead: ['The captain has fallen', 'The fortress falls, and the fleet waits for a signal that never comes.', 'over'],
+  failStats: () => [['Objective', `${story.step + 1} of 8`], ['Your kills', game.kills], ['Garrison kills', game.guardKills], ['Townsfolk alive', civs.filter((c) => !c.dead).length]],
+  save(step) {
+    story.ck = { step, time: story.time, gun: weapon.gun, sword: weapon.sword, carts: weapon.carts, bandages: player.bandages, kills: game.kills, heads: game.heads, gkills: game.guardKills,
+      mates: mates.filter((m) => !m.dead).map((m) => ({ name: m.name, kind: m.kind, gun: m.gun, sword: m.sword, x: m.x, z: m.z, lvl: m.lvl, hx: m.hx, hz: m.hz, hl: m.hl, hfx: m.hfx, hfz: m.hfz, order: m.order, crewHp: m.crewHp, hp: m.hp })),
+      civs: civs.filter((c) => !c.dead).map((c) => ({ def: c.def, hp: c.hp, x: c.x, z: c.z })) };
+  },
+  start(ck) {
+    loadMap('coast'); resetCommon();
+    game.mode = 'story'; story.on = true; story.ck = ck; story.time = ck ? ck.time : 0; story.step = ck ? ck.step : 0; story.st = { t: 0 }; game.wave = 3;
+    const P = CH.ckPos[story.step];
+    Object.assign(player, { x: P.x, z: P.z, yaw: P.yaw, pitch: -0.05 });
+    if (ck) {
+      Object.assign(weapon, { gun: ck.gun, sword: ck.sword, carts: Math.max(ck.carts, 14), rounds: GUNS[ck.gun].cap });
+      player.bandages = Math.max(ck.bandages, 2); game.kills = ck.kills; game.heads = ck.heads; game.guardKills = ck.gkills;
+      buildGunModel(ck.gun); buildSwordModel(ck.sword);
+      for (const d of ck.mates) {
+        const m = createMate(mates.length, d.name, d.x, d.z, d.hfx || 0, d.hfz || 1, d.kind);
+        Object.assign(m, { lvl: d.lvl, hx: d.hx, hz: d.hz, hl: d.hl, hfx: d.hfx, hfz: d.hfz, order: d.order, hp: d.hp });
+        if (m.kind === 'gun') { m.crewHp = d.crewHp; setCrew(m, m.crewHp > 0); }
+        if (m.kind === 'gren') { m.gun = d.gun; m.sword = d.sword; fillMateGun(m.mesh.userData.gun, m.gun); fillMateSword(m.mesh.userData.sword, m.sword); }
+        settle(m); m.y = m.gy; m._ox = m.x; m._oz = m.z; mates.push(m);
+      }
+      for (const d of ck.civs) { const c = createCiv(d.def, d.x, d.z); c.hp = d.hp; c.state = 'safe'; c.gx = d.x; c.gz = d.z; }
+      closeMainGate(); if (story.step >= 3) breachWalls();
+      if (story.step >= 4) openSeaGate();
+      if (story.step >= 6) { SC.lit = true; addFire(SC.tower.x, 14.5, SC.tower.z, 1.8); }
+      return;
+    }
+    // the garrison on the walls: grenadiers along the curtains, four guns on them
+    const post = (kind, x, z, fx, fz) => {
+      const s = snapTop(x, z);
+      const m = createMate(mates.length, unitName(kind), s.x, s.z, fx, fz, kind);
+      Object.assign(m, { lvl: 1, order: 'hold', hx: s.x, hz: s.z, hl: 1, hfx: fx, hfz: fz });
+      settle(m); m.y = m.gy; m._ox = m.x; m._oz = m.z; mates.push(m);
+    };
+    for (const x of [-10, -6, 6, 10]) post('gren', x, 30, 0, 1);
+    for (const z of [2, 8, 16, 20]) { post('gren', 18, z, 1, 0); post('gren', -18, z, -1, 0); }
+    for (const x of [-6, 6]) post('gren', x, -6, 0, -1);
+    post('gun', -4, 30, 0, 1); post('gun', 18, 12, 1, 0); post('gun', -18, 12, -1, 0); post('gun', 4, -6, 0, -1);
+    // your own column, following you up the coast road
+    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; const m = createMate(mates.length, unitName('gren'), P.x + Math.cos(a) * 3.4, P.z + Math.sin(a) * 3.4, 0, -1); m.order = 'follow'; mates.push(m); }
+    TOWNSFOLK.forEach((d, i) => { const c = createCiv(d, -6 + (i % 4) * 2.2, 6 + Math.floor(i / 4) * 2); c.state = 'safe'; c.gx = c.x; c.gz = c.z; });
+  },
+};
+
+CHAPTERS[2] = CH3;
+
+/* ---------------- Chapter IV map: an English port ---------------- */
+let SE = null;
+// a hollow building made of wall pieces, so you can walk inside
+function wallPiece(x0, z0, x1, z1, h, m) {
+  const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = alongX ? Math.abs(x1 - x0) : Math.abs(z1 - z0);
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = alongX ? len : 0.4, d = alongX ? 0.4 : len;
+  return { mesh: block(cx, h / 2, cz, w, h, d, m), col: addCollider(cx, cz, w, d, h) };
+}
+function buildEngland() {
+  SE = { spawn: [[-58, 20], [58, 20], [-58, -26], [58, -26], [-58, 38], [58, 38], [-40, -58], [40, -58], [-24, -40], [24, -40]], alleys: [[-14, -26], [14, -26], [-14, -36], [14, -36]],
+    sheds: [], stores: [], desks: [], street: [[0, -22], [0, -30], [0, -38]], cars: [], steam: 0, hidden: null };
+  groundMesh(64, 70, 50);
+  strip(0, -50, 0, 44, 10, 0.011, [96, 90, 82]); strip(-60, 20, 60, 20, 8, 0.012, [96, 90, 82]); strip(-60, -26, 60, -26, 8, 0.012, [96, 90, 82]);
+  strip(-60, 37, 60, 37, 14, 0.013, [106, 100, 92]);
+  // the harbour
+  const wm = mm(new THREE.MeshLambertMaterial({ color: 0x2a4250 }));
+  addMesh(mg(new THREE.PlaneGeometry(260, 60)), wm, 0, 0.02, 75, false).rotation.x = -Math.PI / 2;
+  addCollider(0, 55, 140, 20, 0.4, 'water');
+  block(0, 0.25, 44.6, 124, 0.5, 1.1, mat(0x7e786e), false);
+  const ship = buildShip('La Constance'); ship.g.position.set(-22, 0, 51.5); block(-22, 0.55, 47, 1.6, 0.12, 5.2, mat(0x6b5236), false).rotation.x = 0.18;
+  SE.ship = ship; SE.plank = { x: -22, z: 43.6 };
+  // warehouses, cranes, cargo on the docks
+  for (const [x, z, w, d] of [[30, 35, 12, 7], [-42, 35, 12, 7], [44, 26, 8, 6]]) { solid(x, z, w, d, 6, mat(0x6e5a4a)); const r = roofMesh(w, d, 2.4, 0x3f3a36); r.position.set(x, 6, z); world.add(r); }
+  block(10, 3.5, 41, 0.4, 7, 0.4, mat(0x4a3424)); addCollider(10, 41, 0.6, 0.6, 7);
+  for (const [x, z] of [[-8, 38], [-9, 39], [16, 39], [20, 33], [-28, 40], [6, 30], [-18, 30]]) crate(x, z);
+  for (const [x, z] of [[-6, 34], [-6.8, 34.6], [18, 30], [-30, 34]]) barrel(x, z);
+  // sheds where people are trapped, shops with supplies
+  SE.sheds = [house(22, 24, 6, 6, 3.8, { face: 'w' }).door, house(-24, 26, 6, 6, 3.8, { face: 'e' }).door, house(-34, 12, 7, 6, 4.2, { face: 'e' }).door];
+  SE.stores = [
+    { door: house(-16, 9, 8, 7, 5, { face: 'e', wall: 0x8a7a6a }).door, name: 'chandler’s', reward: { carts: 12, band: 1 } },
+    { door: house(16, 6, 8, 8, 5.2, { face: 'w', wall: 0x9a8a72 }).door, name: 'militia armoury', reward: { carts: 10, rifle: true } },
+    { door: house(-18, -36, 8, 7, 4.6, { face: 'e', wall: 0x7a6e60 }).door, name: 'tavern cellar', reward: { carts: 8, band: 2 } },
+  ];
+  for (const [x, z, f] of [[18, -36, 'w'], [-34, -12, 'e'], [34, -12, 'w'], [-34, 30, 'e'], [36, 12, 'w'], [26, -46, 'w']]) house(x, z, 7, 6, 4.4, { face: f });
+  // the Custom House: walk-in, with offices, and a records room behind a bookcase
+  const stoneW = mat(0xb8ae98), inner = mat(0x8e7e68), H = 4.6, X0 = -10, X1 = 10, Z0 = -18, Z1 = -4;
+  wallPiece(X0, Z1, -1.4, Z1, H, stoneW); wallPiece(1.4, Z1, X1, Z1, H, stoneW);
+  wallPiece(X0, Z0, -1.4, Z0, H, stoneW); wallPiece(1.4, Z0, X1, Z0, H, stoneW);
+  wallPiece(X0, Z0, X0, Z1, H, stoneW); wallPiece(X1, Z0, X1, Z1, H, stoneW);
+  // partitions: the hall in the middle, an office each side, the records room at the back of the east office
+  wallPiece(-4, Z1, -4, -9.6, H, inner); wallPiece(-4, -7.6, -4, Z0, H, inner);
+  wallPiece(4, Z1, 4, -9.6, H, inner); wallPiece(4, -7.6, 4, -12.8, H, inner);
+  wallPiece(4, -13, 5.6, -13, H, inner); wallPiece(8.4, -13, X1, -13, H, inner);
+  const shelfM = mat(0x5a3e28);
+  SE.hidden = { mesh: block(7, 1.6, -12.8, 2.8, 3.2, 0.5, shelfM), col: addCollider(7, -12.8, 2.8, 0.5, 3.2), open: false };
+  for (let y = 0.6; y < 3; y += 0.7) block(7, y, -12.5, 2.6, 0.06, 0.1, mat(0x3a2a1d), false);
+  // floor, roof, portico
+  block(0, 0.02, -11, 20, 0.04, 14, mat(0x6e5e4a), false);
+  const rf = roofMesh(20.8, 14.8, 3.4, 0x4a4643); rf.position.set(0, H, -11); world.add(rf);
+  block(0, H + 0.1, -11, 20.8, 0.2, 14.8, mat(0x6f685e), false);
+  for (const x of [-6, -2.6, 2.6, 6]) { block(x, 2.3, -2.6, 0.6, 4.6, 0.6, stoneW); addCollider(x, -2.6, 0.6, 0.6, 4.6); }
+  block(0, 4.75, -2.6, 13.5, 0.4, 1.4, stoneW, false);
+  block(0, 4.1, -3.9, 4.8, 0.5, 0.12, mat(0x1a1715), false);
+  for (const [x, y, z] of [[0, 3.6, -11], [7, 3.4, -15.5], [-7, 3.4, -11]]) { const l = new THREE.PointLight(0xffc888, 0.9, 11, 2); l.position.set(x, y, z); world.add(l); }
+  // desks, papers, the strongbox
+  const deskM = mat(0x6b4a2c), paper = mat(0xe6dfcc);
+  for (const [x, z, label] of [[-7, -11, 'Search the clerk’s desk'], [7, -8, 'Search the collector’s desk'], [0, -15, 'Search the secretary’s desk']]) {
+    block(x, 0.45, z, 1.8, 0.9, 0.9, deskM); addCollider(x, z, 1.8, 0.9, 0.9);
+    block(x - 0.3, 0.92, z, 0.5, 0.02, 0.35, paper, false); block(x + 0.3, 0.92, z + 0.1, 0.4, 0.02, 0.3, paper, false);
+    SE.desks.push({ x, z: z + 1.1, label, done: false });
+  }
+  block(7, 0.4, -16.2, 1.2, 0.8, 0.8, mat(0x2d3033)); addCollider(7, -16.2, 1.2, 0.8, 0.8);
+  SE.box = { x: 7, z: -15.2 };
+  // north to the station: barricades of carts, the platform, the train
+  for (const [x, z, r] of [[-3, -30, 0.4], [4, -33, -0.3], [-2, -41, 0.2]]) { const c = block(x, 0.8, z, 3.4, 1.2, 1.6, mat(0x5a432c)); c.rotation.y = r; addCollider(x, z, 3.2, 1.8, 1.4); }
+  block(0, 0.08, -51, 70, 0.16, 5, mat(0x8a857b), false);
+  for (const x of [-30, -15, 0, 15, 30]) { block(x, 2.2, -49, 0.3, 4.4, 0.3, mat(0x2d3033)); addCollider(x, -49, 0.4, 0.4, 4.4); }
+  block(0, 4.5, -50.5, 70, 0.2, 5, mat(0x3f3a36), false);
+  for (const z of [-54.4, -55.6]) block(0, 0.06, z, 120, 0.12, 0.12, mat(0x55585c), false);
+  const engine = new THREE.Group(); engine.position.set(18, 0, -55); world.add(engine);
+  block(0, 1.6, 0, 6, 2.2, 2.2, mat(0x1d2a22), true, engine); block(-3.4, 2.3, 0, 2, 3.2, 2.4, mat(0x1d2a22), true, engine);
+  block(2.2, 3.4, 0, 0.6, 1.6, 0.6, mat(0x15130f), true, engine);
+  SE.funnel = { x: 20.2, y: 4.4, z: -55 };
+  SE.cars.push(engine);
+  for (const x of [8, -6, -20]) {
+    const c = new THREE.Group(); c.position.set(x, 0, -55); world.add(c);
+    block(0, 1.8, 0, 12, 2.4, 2.6, mat(0x6a2a24), true, c); block(0, 3.1, 0, 12.2, 0.2, 2.8, mat(0x2a2421), true, c);
+    for (const dx of [-4, 0, 4]) block(dx, 1.9, 1.32, 1.0, 1.4, 0.05, mat(0x1a1715), false, c);
+    SE.cars.push(c);
+  }
+  addCollider(0, -55, 60, 3, 3.2);
+  SE.board = [{ x: 8, z: -52.6 }, { x: -6, z: -52.6 }, { x: -20, z: -52.6 }];
+  spawnPoints.push(...SE.spawn);
+  forest(40, (x, z) => (Math.abs(x) > 46 && z < 30 && z > -46), 0.4);
+}
+function openHiddenDoor() {
+  if (SE.hidden.open) return;
+  SE.hidden.open = true; SE.hidden.mesh.position.x += 2.6; removeCollider(SE.hidden.col); rebuildNav(); sfx('door');
+}
+function insideCustomHouse(x, z) { return x > -10 && x < 10 && z > -18 && z < -4; }
+// documents you read: the game pauses while the page is open
+function showDoc(title, html, then) {
+  game.state = 'doc'; mouseAim = false; for (const k in keys) keys[k] = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  $('doc-title').textContent = title; $('doc-body').innerHTML = html; $('doc').hidden = false; $('doc').dataset.then = '1';
+  SE.docThen = then;
+}
+function closeDoc() {
+  if (game.state !== 'doc') return;
+  $('doc').hidden = true; game.state = 'playing'; lockPointer(true);
+  const t = SE && SE.docThen; if (SE) SE.docThen = null; if (t) t();
+}
+function ch4Spawn(dt, A) {
+  if (!A) return;
+  A.t -= dt; if (A.t > 0) return; A.t = A.every;
+  const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+  if (alive >= A.cap) return;
+  const pool = A.pool === 'alley' ? SE.alleys.concat(SE.spawn) : SE.spawn;
+  const pts = pool.filter(([x, z]) => Math.hypot(x - player.x, z - player.z) > 18 && !insideCustomHouse(x, z));
+  if (!pts.length) return;
+  const [x, z] = pick(pts), n = A.burst || (Math.random() < 0.5 ? 2 : 1);
+  for (let i = 0; i < n; i++) spawnZombieAt(Math.random() < A.runners ? 'runner' : 'shambler', x + rand(-1.5, 1.5), z + rand(-1.5, 1.5));
+  // and now and then townsfolk run across the street with the dead behind them
+  if (A.flee && Math.random() < 0.35 && civs.filter((c) => c.state === 'flee').length < 3) {
+    const side = Math.random() < 0.5 ? -1 : 1, zz = pick([20, -26]);
+    const c = createCiv(pick([{ kind: 'woman', name: 'A woman' }, { kind: 'old', name: 'An old man' }, { kind: 'child', name: 'A boy' }]), side * 50, zz + rand(-2, 2));
+    c.state = 'flee'; c.gx = -side * 55; c.gz = zz + rand(-2, 2);
+  }
+}
+const CH4_STEPS = [
+  { title: 'Secure the docks', desc: 'Clear the dead from the quay.' },
+  { title: 'Rescue the civilians', desc: 'Free the people trapped around the port and send them to the ship.' },
+  { title: 'Find supplies and ammunition', desc: 'Search the shops along the street.' },
+  { title: 'Enter the government building', desc: 'Get inside the Custom House.' },
+  { title: 'Search for documents', desc: 'Go through the desks for anything about the infection.' },
+  { title: 'Discover the hidden reports', desc: 'Find what the government kept from everyone.' },
+  { title: 'Fight through the streets', desc: 'North through the town to the railway.' },
+  { title: 'Reach the railway station', desc: 'Get to the platform.' },
+  { title: 'Board the evacuation train', desc: 'Hold the platform until the train has steam.' },
+];
+const CH4_FNS = [
+  { // the docks
+    enter(st) {
+      st.group = [];
+      for (let i = 0; i < 16; i++) { const x = rand(-40, 40), z = rand(28, 41); st.group.push(spawnZombieAt(i < 3 ? 'runner' : 'shambler', x, z, i < 8 ? { idle: { x, z }, tag: 'docks' } : { tag: 'docks' })); }
+      feed('Not one living soul on the quay. Only them.');
+    },
+    update(st) {
+      const left = st.group.filter((z) => !z.dead).length;
+      if (!left && !st.fin) { st.fin = true; st.doneT = 2; feed('The docks are clear. Voices, from the sheds: someone is alive.'); }
+      return { sub: `The dead on the quay: ${left}`, mark: null };
+    },
+  },
+  { // rescue
+    enter(st) { st.freed = [false, false, false]; story.amb = { cap: 12, every: 5, t: 4, runners: 0.15, flee: true }; },
+    update(st) {
+      const use = [];
+      SE.sheds.forEach((d, i) => { if (!st.freed[i]) use.push({ x: d.x, z: d.z, r: 2.4, time: 1.8, label: 'Break open the door', done: () => {
+        st.freed[i] = true; sfx('door');
+        for (let k = 0; k < 2; k++) { const c = createCiv(pick([{ kind: 'woman', name: 'A dockworker’s wife' }, { kind: 'old', name: 'A lighterman' }, { kind: 'child', name: 'A girl' }, { kind: 'smith', name: 'A ship’s carpenter' }]), d.x + rand(-1, 1), d.z + rand(-1, 1)); c.state = 'toShip'; c.gx = SE.plank.x; c.gz = SE.plank.z; c.rescued = true; }
+        feed('They are out. Run for the French ship!');
+      } }); });
+      for (const c of civs) if (!c.dead && c.state === 'toShip' && Math.hypot(c.x - SE.plank.x, c.z - SE.plank.z) < 1.8) { c.state = 'aboardShip'; feed(`${c.name} is aboard.`); }
+      const n = st.freed.filter(Boolean).length, out = civs.filter((c) => c.rescued && c.state === 'toShip' && !c.dead).length;
+      if (n === 3 && !out && !st.fin) { st.fin = true; st.doneT = 2; }
+      let mark = null, bd = 1e9; SE.sheds.forEach((d, i) => { if (!st.freed[i]) { const dd = Math.hypot(d.x - player.x, d.z - player.z); if (dd < bd) { bd = dd; mark = { x: d.x, z: d.z, y: 2.6, label: 'Trapped' }; } } });
+      const aboard = civs.filter((c) => c.rescued && c.state === 'aboardShip').length;
+      return { sub: `Sheds opened: ${n} of 3 · aboard the ship: ${aboard}`, mark, use };
+    },
+  },
+  { // supplies
+    enter() { story.amb = { cap: 14, every: 4, t: 2, runners: 0.2, flee: true }; },
+    update(st) {
+      const use = [];
+      SE.stores.forEach((s) => { if (!s.done) use.push({ x: s.door.x, z: s.door.z, r: 2.4, time: 1.6, label: `Search the ${s.name}`, done: () => {
+        s.done = true; sfx('resupply');
+        weapon.carts = Math.min(MAX_CART, weapon.carts + s.reward.carts); if (s.reward.band) player.bandages = Math.min(3, player.bandages + s.reward.band);
+        if (s.reward.rifle && weapon.gun !== 'rifle') { weapon.gun = 'rifle'; weapon.rounds = GUNS.rifle.cap; weapon.reloading = false; buildGunModel('rifle'); vmGun.visible = weapon.slot === 'gun'; flashHint('A Baker rifle, and cartridges to go with it.'); }
+        else flashHint(`+${s.reward.carts} cartridges${s.reward.band ? ', bandages' : ''}`);
+      } }); });
+      const n = SE.stores.filter((s) => s.done).length;
+      if (n === 3 && !st.fin) { st.fin = true; st.doneT = 2; }
+      let mark = null, bd = 1e9; for (const s of SE.stores) if (!s.done) { const d = Math.hypot(s.door.x - player.x, s.door.z - player.z); if (d < bd) { bd = d; mark = { x: s.door.x, z: s.door.z, y: 2.6, label: s.name }; } }
+      return { sub: `Buildings searched: ${n} of 3`, mark, use };
+    },
+  },
+  { // the Custom House
+    enter() { story.amb = { cap: 14, every: 4, t: 2, runners: 0.2, flee: true }; feed('A sergeant of the militia, dying in a doorway: "The Custom House… they knew. It is all in there."'); },
+    update(st) {
+      if (!st.fin && insideCustomHouse(player.x, player.z)) { st.fin = true; st.doneT = 1; }
+      return { sub: 'The Custom House', mark: { x: 0, z: -3, y: 3, label: 'Custom House' } };
+    },
+  },
+  { // desks
+    enter(st) {
+      story.amb = { cap: 10, every: 6, t: 6, runners: 0.15 };
+      for (const [x, z] of [[-7, -15], [-8, -7], [7, -6], [2, -10], [-2, -16]]) spawnZombieAt('shambler', x, z, { idle: { x, z } });
+      st.found = 0;
+    },
+    update(st) {
+      const notes = ['A clerk’s ledger: cargoes from Hamburg and Antwerp held in quarantine since October, on orders from London.',
+        'A letter to the Collector: “You will say nothing of the Plymouth cases. The Board insists.”',
+        'The secretary’s notes: “Records removed to the room behind the east office, as instructed. Shelves to be left in place.”'];
+      const use = SE.desks.filter((d) => !d.done).map((d) => ({ x: d.x, z: d.z, r: 1.9, time: 1.6, label: d.label, done: () => { d.done = true; feed(notes[st.found]); st.found++; sfx('door'); } }));
+      if (st.found === 3 && !st.fin) { st.fin = true; st.doneT = 2.5; }
+      let mark = null, bd = 1e9; for (const d of SE.desks) if (!d.done) { const dd = Math.hypot(d.x - player.x, d.z - player.z); if (dd < bd) { bd = dd; mark = { x: d.x, z: d.z, y: 1.6, label: 'Desk' }; } }
+      return { sub: `Desks searched: ${st.found} of 3`, mark, use };
+    },
+  },
+  { // the hidden reports
+    enter() { story.amb = { cap: 10, every: 6, t: 4, runners: 0.15 }; },
+    update(st) {
+      let use = null, mark = null;
+      if (!SE.hidden.open) { use = [{ x: 7, z: -12, r: 1.8, time: 1.5, label: 'Move the bookcase', done: openHiddenDoor }]; mark = { x: 7, z: -12.8, y: 2.2, label: 'Bookcase' }; }
+      else if (!st.read) {
+        use = [{ x: SE.box.x, z: SE.box.z, r: 1.8, time: 2, label: 'Open the strongbox', done: () => { st.read = true; showDoc('Report to the Privy Council · Most Secret', CH4_REPORT, () => { st.fin = true; st.doneT = 1.5; feed('England knew. And it is everywhere.'); }); } }];
+        mark = { x: SE.box.x, z: SE.box.z, y: 1.5, label: 'Strongbox' };
+      }
+      return { sub: SE.hidden.open ? 'A narrow room behind the shelves' : 'Something behind the shelves in the east office', mark, use };
+    },
+  },
+  { // the streets
+    enter(st) { story.amb = { cap: 34, every: 1.6, t: 1, runners: 0.3, pool: 'alley', burst: 2, flee: true }; for (const m of mates) if (!m.dead) m.order = 'follow'; feed('Out the back and north, to the railway. They are in every street.'); },
+    update(st) {
+      if (!st.fin && player.z < -37) { st.fin = true; st.doneT = 0.5; }
+      const next = SE.street.find(([x, z]) => player.z > z + 1) || [0, -38];
+      return { sub: 'North through the town', mark: { x: next[0], z: next[1], y: 2.4, label: 'North' } };
+    },
+  },
+  { // the station
+    enter() { story.amb = { cap: 30, every: 2, t: 1, runners: 0.3, pool: 'alley', burst: 2 }; },
+    update(st) {
+      if (!st.fin && player.z < -47) { st.fin = true; st.doneT = 0.5; }
+      return { sub: 'The station is ahead', mark: { x: 0, z: -49, y: 3, label: 'Platform' } };
+    },
+  },
+  { // the train
+    enter(st) { st.t0 = 0; story.amb = { cap: 55, every: 1.1, t: 1, runners: 0.35, burst: 3 }; feed('The driver: "Seventy seconds for steam! Keep them off my engine!"'); },
+    update(st, dt) {
+      if (SE.steam < 100) { SE.steam = Math.min(100, SE.steam + dt * 100 / 70); if (Math.random() < dt * 6) emit('smoke', SE.funnel.x, SE.funnel.y, SE.funnel.z, rand(-0.3, 0.3), 2.5, rand(-0.3, 0.3), 3, 0.6, 2.4, 0x55504a, 0.6); }
+      if (SE.steam >= 100 && !st.ready) { st.ready = true; sfx('bugle'); feed('Steam is up! All aboard!'); }
+      if (st.ready && !st.fin) {
+        for (const b of SE.board) if (Math.hypot(player.x - b.x, player.z - b.z) < 2.6) { st.fin = true; st.endT = 1.2; for (const m of mates) if (!m.dead && Math.hypot(m.x - player.x, m.z - player.z) < 16) { m.gone = true; m.dead = true; m.mesh.visible = false; m.ring.visible = false; } }
+      }
+      if (st.fin) { st.endT -= dt; if (st.endT <= 0 && game.state === 'playing') ch4Ending(); }
+      let mark = null;
+      if (st.ready) { let bd = 1e9; for (const b of SE.board) { const d = Math.hypot(b.x - player.x, b.z - player.z); if (d < bd) { bd = d; mark = { x: b.x, z: b.z, y: 2.6, label: 'Carriage' }; } } }
+      return { sub: st.ready ? 'Get aboard!' : `Steam: ${Math.floor(SE.steam)}%`, mark };
+    },
+  },
+];
+const CH4_REPORT = `<p><b>October 1814.</b> First cases at Hamburg and in the ports of the Hanse. The sick do not stay dead. Quarantine ordered and quietly abandoned.</p>
+<p><b>November.</b> Antwerp, Lisbon, Naples. Reports from Vienna and from the Austrian armies in Italy. Every government informed. Every government silent.</p>
+<p><b>December.</b> Cases at Plymouth and Portsmouth among men returned from the Peninsula. The Board advises that the public be told nothing, lest there be panic and the ports close.</p>
+<p><b>January 1815.</b> The contagion is general across Europe. The Council resolves to hold London at all costs and to treat the coastal towns as lost.</p>
+<p class="doc-margin">In another hand, at the foot of the page: “From our agent in Paris: an outbreak there beyond anything yet seen. What remains of the French army is gathering to defend the city.”</p>`;
+function ch4Ending() {
+  const saved = civs.filter((c) => c.rescued && c.state === 'aboardShip').length;
+  const aboard = mates.filter((m) => m.gone).length;
+  playEnding([
+    'The train pulls out with the dead still crowding the platform behind it.',
+    'In the last carriage, the captain reads the report again, to the last line in a different hand.',
+    'Paris. An outbreak there beyond anything yet seen, and what is left of the French army gathering for a final defence.',
+  ], [-10, 3.2, -46], [-4, 4, -44], [10, 2, -55], () => {
+    markChapterDone(4, { saved });
+    setDoneScreen({ eyebrow: 'Chapter IV complete', title: 'Across the Channel', lede: 'The survivors discover a report mentioning Paris. A massive outbreak has begun there, and the remaining French forces are preparing for a final defence.',
+      stats: [['Civilians rescued', `${saved} of 6`], ['Men aboard', aboard], ['Your kills', game.kills], ['Time', fmtTime(story.time)]] });
+  });
+  SE.departing = true;
+}
+function updateTrain(dt) {
+  if (!SE || !SE.departing) return;
+  SE.trainV = Math.min(6, (SE.trainV || 0) + dt * 0.8);
+  for (const c of SE.cars) c.position.x -= SE.trainV * dt;
+  if (Math.random() < dt * 8) emit('smoke', SE.cars[0].position.x + 2.2, 4.4, -55, 1.5, 2.5, 0, 3, 0.6, 2.6, 0x55504a, 0.6);
+}
+const CH4 = {
+  n: 4, roman: 'IV', title: 'Across the Channel', key: 'c4', captain: true, who: 'Capt. Lucien Varenne', ready: true, map: 'england',
+  blurb: 'England, 1815. The survivors land hoping for safety, and find the infection has crossed the sea.',
+  intro: {
+    eyebrow: 'Chapter IV · The English coast, 1815', button: 'Go ashore',
+    paras: ['La Constance comes into an English port at first light. There are no pilots, no customs men, no fishing boats. The town is silent except for the bells, and then not even those.',
+      'The infection has crossed the Channel. Somewhere in this town are people still alive, and somewhere are the men who knew this was coming.'],
+    manualTitle: 'In the port',
+    manual: [['Hold E', 'Break doors, search shops and desks, move what needs moving'], ['The Custom House', 'Walk in through the portico. Some rooms are hidden'], ['Papers', 'Reading a document pauses the game'], ['The train', 'Hold the platform until it has steam, then get aboard'], ['Checkpoints', 'At the Custom House, the streets and the station']],
+  },
+  steps: CH4_STEPS, fns: CH4_FNS, ck: [0, 3, 6, 8],
+  ckPos: { 0: { x: -22, z: 41, yaw: 0 }, 3: { x: 0, z: 4, yaw: 0 }, 6: { x: 0, z: -16, yaw: 0 }, 8: { x: 0, z: -47, yaw: 0 } },
+  dead: ['The captain has fallen', 'England swallows the last of the French column.', 'over'],
+  failStats: () => [['Objective', `${story.step + 1} of 9`], ['Your kills', game.kills], ['Column kills', game.guardKills], ['Rescued aboard', civs.filter((c) => c.rescued && c.state === 'aboardShip').length]],
+  save(step) {
+    story.ck = { step, time: story.time, gun: weapon.gun, sword: weapon.sword, carts: weapon.carts, bandages: player.bandages, kills: game.kills, heads: game.heads, gkills: game.guardKills,
+      mates: mates.filter((m) => !m.dead).map((m) => ({ name: m.name, gun: m.gun, sword: m.sword })), rescued: civs.filter((c) => c.rescued && c.state === 'aboardShip').length,
+      stores: SE.stores.map((s) => s.done), desks: SE.desks.map((d) => d.done), hidden: SE.hidden.open };
+  },
+  start(ck) {
+    loadMap('england'); resetCommon();
+    game.mode = 'story'; story.on = true; story.ck = ck; story.time = ck ? ck.time : 0; story.step = ck ? ck.step : 0; story.st = { t: 0 }; game.wave = 3;
+    const P = CH.ckPos[story.step];
+    Object.assign(player, { x: P.x, z: P.z, yaw: P.yaw, pitch: -0.05 });
+    if (ck) {
+      Object.assign(weapon, { gun: ck.gun, sword: ck.sword, carts: Math.max(ck.carts, 14), rounds: GUNS[ck.gun].cap });
+      player.bandages = Math.max(ck.bandages, 2); game.kills = ck.kills; game.heads = ck.heads; game.guardKills = ck.gkills;
+      buildGunModel(ck.gun); buildSwordModel(ck.sword);
+      ck.stores.forEach((d, i) => { SE.stores[i].done = d; }); ck.desks.forEach((d, i) => { SE.desks[i].done = d; }); if (ck.hidden) openHiddenDoor();
+      for (let i = 0; i < ck.rescued; i++) { const c = createCiv({ kind: 'woman', name: 'A survivor' }, SE.plank.x, SE.plank.z); c.state = 'aboardShip'; c.rescued = true; }
+    }
+    const list = ck ? ck.mates : Array.from({ length: 9 }, () => ({ name: unitName('gren'), gun: 'musket', sword: 'sabre' }));
+    list.forEach((d, i) => {
+      const a = (i / list.length) * Math.PI * 2;
+      const m = createMate(i, d.name, P.x + Math.cos(a) * 3.2, P.z - 2 + Math.sin(a) * 2, Math.cos(a), Math.sin(a));
+      m.gun = d.gun; m.sword = d.sword; fillMateGun(m.mesh.userData.gun, m.gun); fillMateSword(m.mesh.userData.sword, m.sword);
+      m.order = 'follow'; mates.push(m);
+    });
+  },
+};
+
+CHAPTERS[3] = CH4;
 /* ---------------- Screens & input ---------------- */
 const SCREENS = ['scr-title', 'scr-pause', 'scr-over', 'scr-shop', 'scr-chapter', 'scr-done', 'scr-chest'];
 function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
@@ -4933,6 +5634,7 @@ $('cmd').addEventListener('click', (e) => {
   else if (b.id === 'cmd-all') selectAll();
   else if (b.id === 'cmd-exit') exitCommand();
 });
+$('doc-close').addEventListener('click', () => closeDoc());
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === cv;
   if (!locked && game.state === 'playing' && !freeLook && !cmd.on) pauseGame();
@@ -4979,6 +5681,7 @@ window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && game.state === 'playing') e.preventDefault();
   keys[e.code] = true;
   if (game.state === 'cutscene' && !e.repeat && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); if (endC.on) finishEnding(); else finishFinale(); return; }
+  if (game.state === 'doc') { if (!e.repeat && ['KeyE', 'Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); closeDoc(); } return; }
   if (e.repeat || game.state !== 'playing') return;
   if (game.deploy && (e.code === 'Enter' || e.code === 'NumpadEnter')) { startFirstWave(); return; }
   if (e.code === 'Tab' || e.code === 'KeyT') { if (cmd.on) exitCommand(); else enterCommand(); return; }
@@ -5191,6 +5894,8 @@ function frame(now) {
     else { updateCarriage(rdt); updateCivs(rdt); updateFinale(rdt); }
   }
   updateBell(dt);
+  if (SC) updateShips(game.state === 'cutscene' ? rdt : dt);
+  if (SE) updateTrain(game.state === 'cutscene' ? rdt : dt);
   for (const f of animated) f(dt);
   updateFires(dt);
   cmd.k += ((cmd.on && game.state === 'playing' ? 1 : 0) - cmd.k) * damp(7, rdt);
