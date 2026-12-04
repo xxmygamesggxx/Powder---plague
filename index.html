@@ -1,4 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Powder & Plague: command the Old Guard against the walking dead.">
 <title>Powder &amp; Plague</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -23,6 +28,7 @@
   --sb: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
 }
+[hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; }
 body { background: var(--powder); color: var(--parchment); font-family: var(--f-body); font-size: 15px; user-select: none; -webkit-user-select: none; }
 #stage { position: fixed; inset: 0; }
@@ -229,6 +235,8 @@ body.touch #cmd-touchmode { display: inline-block; }
 .pick-item:disabled { opacity: .45; cursor: default; }
 .chapter-text p { font-size: 17px; line-height: 1.6; color: var(--parchment-dim); max-width: 34em; margin: 18px 0 0; }
 .chapter-text { margin-bottom: 28px; }
+.campaign { font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--brass); margin: 0 0 6px; }
+#btn-done-next + .btn.ghost { margin-left: 10px; }
 
 /* Story HUD: objectives, the marker, hold-to-use */
 #hud.story .gold { display: none; }
@@ -267,6 +275,8 @@ body.touch #cmd-touchmode { display: inline-block; }
 }
 @media (prefers-reduced-motion: reduce) { #banner, #cine-cap { transition: none; } }
 </style>
+</head>
+<body>
 
 <div id="stage"></div>
 <div id="lowhp"></div>
@@ -312,7 +322,7 @@ body.touch #cmd-touchmode { display: inline-block; }
     <div>Kills<b id="kills">0</b></div>
     <div>Heads<b id="heads">0</b></div>
     <div class="gold">Francs<b id="gold">0</b></div>
-    <div id="story-hud" hidden><div class="ch">Chapter I · The Burning Village</div><ol id="objlist"></ol></div>
+    <div id="story-hud" hidden><div class="ch" id="story-ch">Chapter I · The Burning Village</div><ol id="objlist"></ol></div>
   </div>
   <div class="hud-top">
     <div id="wave-label">Wave 1</div>
@@ -452,39 +462,30 @@ body.touch #cmd-touchmode { display: inline-block; }
 
 <section id="scr-chapter" class="screen" hidden>
   <div>
-    <p class="eyebrow">Chapter I · Saint-Aubin, February 1814</p>
-    <h1>The Burning Village</h1>
-    <div class="chapter-text">
-      <p>A rider found the regiment at dawn, his horse lathered, a letter from the curé of Saint-Aubin crushed in his fist. The dead are in the streets. The living are hiding in their cellars. Send soldiers.</p>
-      <p>By the time the Guard comes over the last rise, the smoke can be seen for a league. The church bell is silent, and someone has barricaded the gate.</p>
-    </div>
+    <p class="eyebrow" id="ci-eyebrow"></p>
+    <h1 id="ci-title"></h1>
+    <div class="chapter-text" id="ci-text"></div>
     <button id="btn-chapter" class="btn" type="button">March in</button>
   </div>
   <aside class="manual">
-    <h2>In Saint-Aubin</h2>
-    <dl>
-      <dt>Hold E</dt><dd>Search houses and crates, ring the bell</dd>
-      <dt>Tab</dt><dd>Command the Guard. They start out following you</dd>
-      <dt>The diamond</dt><dd>Marks the next objective, with its distance</dd>
-      <dt>Villagers</dt><dd>Follow you once found. The infected want them too</dd>
-      <dt>Checkpoints</dt><dd>At the church, its defence, the cemetery and the escape</dd>
-    </dl>
+    <h2 id="ci-manual-h"></h2>
+    <dl id="ci-manual"></dl>
   </aside>
 </section>
 
 <section id="scr-done" class="screen" hidden>
   <div>
-    <p class="eyebrow">Chapter I complete</p>
-    <h1>The Burning Village</h1>
+    <p class="eyebrow" id="d-eyebrow">Chapter I complete</p>
+    <h1 id="d-title">The Burning Village</h1>
     <p class="lede" id="d-lede"></p>
     <div class="stats">
-      <div>Villagers saved<b id="d-saved">0</b></div>
-      <div>Guard standing<b id="d-guard">0</b></div>
-      <div>Your kills<b id="d-kills">0</b></div>
-      <div>Time<b id="d-time">0:00</b></div>
+      <div><span id="d-l1">Villagers saved</span><b id="d-saved">0</b></div>
+      <div><span id="d-l2">Guard standing</span><b id="d-guard">0</b></div>
+      <div><span id="d-l3">Your kills</span><b id="d-kills">0</b></div>
+      <div><span id="d-l4">Time</span><b id="d-time">0:00</b></div>
     </div>
-    <button id="btn-done-again" class="btn" type="button">Play it again</button><button id="btn-done-menu" class="btn ghost" type="button">Muster roll</button>
-    <p class="meta">Chapter II is in preparation.</p>
+    <button id="btn-done-next" class="btn" type="button" hidden>Next chapter</button><button id="btn-done-again" class="btn ghost" type="button">Play it again</button><button id="btn-done-menu" class="btn ghost" type="button">Muster roll</button>
+    <p class="meta" id="d-meta"></p>
   </div>
 </section>
 
@@ -1733,9 +1734,9 @@ function createMate(slot, name, x, z, fx = 0, fz = -1, kind = 'gren') {
 function removeMate(m) { scene.remove(m.mesh); scene.remove(m.ring); }
 
 // Napoléon himself, seen from the command view
-function buildNapoleon() {
+function buildNapoleon(coatCol) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
-  const grey = mat(0x85878a), white = mat(0xe9e4d6), black = mat(0x121110), skin = mat(0xd9b393);
+  const grey = mat(coatCol || 0x85878a), white = mat(0xe9e4d6), black = mat(0x121110), skin = mat(0xd9b393);
   const legL = new THREE.Group(); legL.position.set(-0.13, 0.9, 0); g.add(legL);
   const legR = new THREE.Group(); legR.position.set(0.13, 0.9, 0); g.add(legR);
   for (const L of [legL, legR]) { part(SG.leg, white, 0, -0.44, 0, L); part(boxGeo(0.235, 0.5, 0.28), black, 0, -0.64, 0.01, L); }
@@ -1800,6 +1801,7 @@ function resetCommon() {
   for (const m of mates) removeMate(m);
   mates.length = 0;
   removeCivs(); hideCarriage(); clearShells();
+  player.carry = false; player.manning = null; manGun = null; vmCarry.visible = false; endC.on = false;
   unitCount.gren = unitCount.cav = unitCount.gun = 0; game.deploy = false; $('cmd-start').hidden = true;
   Object.assign(player, { x: 0, z: 6, y: 0, gy: 0, lvl: 0, vy: 0, vx: 0, vz: 0, yaw: 0, pitch: -0.05, hp: 100, st: 100, bandages: 3, alive: true, healT: 0, deathT: 0, crouch: false, gold: 0, eye: 1.65 });
   Object.assign(weapon, { slot: 'gun', nextSlot: null, switchT: 0, gun: 'musket', sword: 'sabre', rounds: 1, carts: 24, reloading: false, stage: 0, stageT: 0, aim: 0, aiming: false, recoil: 0, thrustT: 0, shoveT: 0, swingT: 0 });
@@ -1890,6 +1892,8 @@ function muzzleWorld() {
   return camera.localToWorld(_v.set(0.2 * (1 - a), -0.15 * (1 - a) - 0.04 * a, -(0.5 + L)));
 }
 function fire() {
+  if (player.manning) { manFire(); return; }
+  if (player.carry) { flashHint('Your hands are full.'); return; }
   if (!player.alive || player.healT > 0 || weapon.thrustT > 0 || weapon.switchT > 0) return;
   if (weapon.reloading) return;
   const G = GUNS[weapon.gun];
@@ -1970,13 +1974,15 @@ function meleeTargets(range, cone) {
 }
 function busy() { return !player.alive || weapon.thrustT > 0 || weapon.shoveT > 0 || weapon.swingT > 0 || player.healT > 0 || weapon.switchT > 0; }
 function thrust() {
+  if (player.carry || player.manning) return;
   if (weapon.slot === 'sword') { swing(); return; }
   if (busy() || player.st < 22) return;
   player.st -= 22; player.stIdle = 0; weapon.thrustT = 0.5; weapon.thrustHit = false;
   sfx('swing');
 }
 function swing() {
-  if (weapon.slot !== 'sword' || busy()) return;
+  if (player.manning) { manFire(); return; }
+  if (weapon.slot !== 'sword' || busy() || player.carry) return;
   const S = SWORDS[weapon.sword], tired = player.st < 8;
   player.st = Math.max(0, player.st - 8); player.stIdle = 0;
   weapon.swingDur = S.time * (tired ? 1.6 : 1); weapon.swingT = weapon.swingDur; weapon.swingHit = false; weapon.swingDir = -weapon.swingDir;
@@ -1988,6 +1994,7 @@ function shove() {
   sfx('swing');
 }
 function startReload() {
+  if (player.carry || player.manning) return;
   const G = GUNS[weapon.gun];
   if (!player.alive || weapon.rounds >= G.cap || weapon.reloading || player.healT > 0) return;
   if (weapon.slot !== 'gun') { switchTo('gun'); }
@@ -1998,6 +2005,7 @@ function startReload() {
   sfx('click', 1400, 0.16);
 }
 function switchTo(slot) {
+  if (player.carry || player.manning) return;
   if (!player.alive || weapon.slot === slot || weapon.switchT > 0 || weapon.swingT > 0 || weapon.thrustT > 0) return;
   weapon.nextSlot = slot; weapon.switchT = 0.42;
   if (slot === 'sword') sfx('draw'); else sfx('click', 900, 0.15);
@@ -2008,6 +2016,7 @@ function bandage() {
 }
 function interact() {
   if (!player.alive) return;
+  if (player.manning) { leaveGun(); return; }
   if (Math.hypot(player.x - cartPos.x, player.z - cartPos.z) < 3.1 && weapon.carts < MAX_CART) {
     weapon.carts = MAX_CART; sfx('resupply'); flashHint('Pouch filled: 30 cartridges.');
   }
@@ -2042,6 +2051,7 @@ function updatePlayer(dt) {
     if (p.deathT > 2.2 && game.state === 'playing') gameOver();
     return;
   }
+  if (p.manning) { const tr2 = ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)), tp2 = ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)); p.yaw += tr2 * 1.6 * dt; p.pitch = clamp(p.pitch + tp2 * 1.2 * dt, -0.6, 0.3); updateManned(dt); settle(p); p.y = p.gy; return; }
   const ctl = cmd.on ? 0 : 1;
   const tr = ((keys.ArrowLeft ? 1 : 0) - (keys.ArrowRight ? 1 : 0)) * ctl, tp = ((keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0)) * ctl;
   p.yaw += tr * 2.2 * dt; p.pitch = clamp(p.pitch + tp * 1.6 * dt, -1.45, 1.45);
@@ -2051,6 +2061,7 @@ function updatePlayer(dt) {
   const wantSprint = ctl && (keys.ShiftLeft || keys.ShiftRight || touchIn.run);
   p.sprinting = wantSprint && f > 0 && p.st > 1 && !p.crouch && !weapon.aiming && p.healT <= 0;
   let speed = p.crouch ? 2.2 : p.sprinting ? 6.5 : 4.2;
+  if (p.carry) speed *= 0.75;
   if (weapon.aiming) speed *= 0.55;
   if (p.healT > 0) speed *= 0.5;
   const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
@@ -2451,7 +2462,8 @@ const outlineGeo = new THREE.BufferGeometry();
 outlineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(15), 3));
 const outline = new THREE.Line(outlineGeo, new THREE.LineBasicMaterial({ color: 0xe0b85a }));
 outline.visible = false; outline.frustumCulled = false; scene.add(outline);
-const napo = buildNapoleon(); scene.add(napo);
+const napoMesh = buildNapoleon(); scene.add(napoMesh);
+const officerMesh = buildNapoleon(0x2b3a6e); scene.add(officerMesh); officerMesh.visible = false;
 const napoRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
 napoRing.rotation.x = -Math.PI / 2; scene.add(napoRing);
 
@@ -2613,6 +2625,8 @@ function updateMarkers() {
   for (let i = used; i < markers.length; i++) markers[i].visible = false;
 }
 function updateNapoleon() {
+  const napo = story.on && CH && CH.captain ? officerMesh : napoMesh;
+  (napo === officerMesh ? napoMesh : officerMesh).visible = false;
   const showN = game.state === 'title' || game.state === 'over' || game.state === 'intro' || game.state === 'cutscene' || game.state === 'done' || cmd.k > 0.02;
   napo.visible = showN; napoRing.visible = cmd.k > 0.02 && player.alive;
   if (!showN) return;
@@ -2953,7 +2967,7 @@ function updateHUD(dt) {
   $('st-fill').style.transform = `scaleX(${p.st / 100})`; setText('st-num', String(Math.floor(p.st)));
   setText('bandages', p.healT > 0 ? 'Binding the wound…' : `${p.bandages} bandage${p.bandages === 1 ? '' : 's'}  ·  H to bind`);
   setText('kills', String(game.kills)); setText('heads', String(game.heads)); setText('gold', String(p.gold));
-  if (story.on) { setText('wave-label', STORY_STEPS[story.step].title); setText('wave-sub', story.sub); }
+  if (story.on) { setText('wave-label', CH.steps[story.step].title); setText('wave-sub', story.sub); }
   else if (game.deploy) { setText('wave-label', 'Deployment'); setText('wave-sub', TOUCH ? 'Place your men · Start wave when ready' : 'Place your men · Enter or Start wave when ready'); }
   else if (game.between) { setText('wave-label', game.wave ? `Wave ${game.wave} held` : 'Form square'); setText('wave-sub', `Next wave in ${Math.ceil(Math.max(0, game.inter))}s`); }
   else { const left = game.toSpawn + zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0); setText('wave-label', `Wave ${game.wave}`); setText('wave-sub', `${left} still walking` + (FORT ? (FORT.gate.broken ? ' · the gate is down' : ` · gate ${Math.ceil(FORT.gate.hp / FORT.gate.max * 100)}%`) : '')); }
@@ -2961,7 +2975,9 @@ function updateHUD(dt) {
   const s1 = w.slot === 'gun';
   $('slot-1').classList.toggle('on', s1); $('slot-2').classList.toggle('on', !s1);
   const ws = $('weapon-state');
-  if (s1) {
+  if (p.manning) { setText('weapon-state', p.manning.reload > 0 ? 'Loading the gun' : 'Gun ready'); ws.classList.toggle('empty', p.manning.reload > 0); }
+  else if (p.carry) { setText('weapon-state', 'Carrying timber'); ws.classList.remove('empty'); }
+  else if (s1) {
     const stTxt = w.reloading ? 'Loading' : w.rounds <= 0 ? 'Empty' : G.cap > 1 ? `${w.rounds} of ${G.cap} loaded` : 'Loaded';
     setText('weapon-state', stTxt); ws.classList.toggle('empty', w.rounds <= 0 && !w.reloading);
   } else { setText('weapon-state', 'Blade drawn'); ws.classList.remove('empty'); }
@@ -3050,26 +3066,27 @@ const CG = { skirt: boxGeo(0.6, 0.62, 0.42), bonnet: boxGeo(0.34, 0.14, 0.34), h
 function buildCivilian(kind) {
   const g = new THREE.Group(); g.rotation.order = 'YXZ';
   const skin = mat(pick([0xd8b08e, 0xc99f7e, 0xe0bc9a]));
-  const shirt = mat({ woman: 0x7a3b3b, old: 0x5d5648, child: 0x5c7aa0, smith: 0xb7a58a }[kind]);
-  const trou = mat(kind === 'smith' ? 0x3a3128 : 0x4a4438), dark = mat(0x1d1a17);
+  const shirt = mat({ woman: 0x7a3b3b, old: 0x5d5648, child: 0x5c7aa0, smith: 0xb7a58a, sapper: 0x24356e, wounded: 0x24356e }[kind]);
+  const trou = mat(kind === 'smith' ? 0x3a3128 : kind === 'sapper' || kind === 'wounded' ? 0xe6e1d3 : 0x4a4438), dark = mat(0x1d1a17);
   const legL = new THREE.Group(); legL.position.set(-0.13, 0.9, 0); g.add(legL);
   const legR = new THREE.Group(); legR.position.set(0.13, 0.9, 0); g.add(legR);
   for (const L of [legL, legR]) { part(ZG.leg, trou, 0, -0.44, 0, L); part(ZG.boot, dark, 0, -0.82, 0.04, L); }
   const body = new THREE.Group(); body.position.y = 0.9; g.add(body);
   part(ZG.torso, shirt, 0, 0.36, 0, body);
   if (kind === 'woman') { part(CG.skirt, mat(0x3e3448), 0, -0.2, 0, body); part(CG.apron, mat(0xd8cfb4), 0, -0.05, 0.22, body); }
-  if (kind === 'smith') part(CG.apron, mat(0x4a3020), 0, 0.15, 0.17, body);
+  if (kind === 'smith' || kind === 'sapper') part(CG.apron, mat(0x4a3020), 0, 0.15, 0.17, body);
   const head = new THREE.Group(); head.position.set(0, 0.72, 0); body.add(head);
   part(ZG.head, skin, 0, 0.17, 0, head);
   part(SG.eye, dark, -0.07, 0.2, 0.162, head); part(SG.eye, dark, 0.07, 0.2, 0.162, head);
-  if (kind === 'woman') part(CG.bonnet, mat(0xe6e1d3), 0, 0.36, 0, head);
+  if (kind === 'woman' || kind === 'wounded') part(CG.bonnet, mat(0xe6e1d3), 0, 0.36, 0, head);
+  else if (kind === 'sapper') { part(CG.hair, mat(0x15130f), 0, 0.37, 0, head); part(CG.beard, mat(0x2a1c12), 0, 0.04, 0.16, head); }
   else if (kind === 'old') { part(CG.hair, mat(0xb8b4ac), 0, 0.36, 0, head); part(CG.beard, mat(0xb8b4ac), 0, 0.04, 0.16, head); }
   else if (kind === 'child') part(CG.hair, mat(0x6a4a2a), 0, 0.36, 0, head);
   else part(CG.beard, mat(0x2a1c12), 0, 0.04, 0.16, head);
   const armL = new THREE.Group(); armL.position.set(-0.36, 0.64, 0); body.add(armL);
   const armR = new THREE.Group(); armR.position.set(0.36, 0.64, 0); body.add(armR);
   for (const A of [armL, armR]) { part(ZG.arm, shirt, 0, -0.3, 0, A); part(ZG.hand, skin, 0, -0.66, 0, A); }
-  if (kind === 'smith') { const t = new THREE.Group(); t.position.set(0, -0.66, 0.05); armR.add(t); part(CG.hHandle, mat(0x5a432c), 0, -0.15, 0, t); part(CG.hHead, mat(0x2d3033), 0, -0.4, 0.06, t); }
+  if (kind === 'smith' || kind === 'sapper') { const t = new THREE.Group(); t.position.set(0, -0.66, 0.05); armR.add(t); part(CG.hHandle, mat(0x5a432c), 0, -0.15, 0, t); part(CG.hHead, mat(0x2d3033), 0, -0.4, 0.06, t); }
   if (kind === 'old') part(CG.stick, mat(0x5a432c), 0, -0.9, 0.1, armR);
   g.scale.setScalar(kind === 'child' ? 0.7 : kind === 'smith' ? 1.08 : kind === 'woman' ? 0.95 : 0.97);
   g.userData = { legL, legR, body, head, armL, armR };
@@ -3077,13 +3094,13 @@ function buildCivilian(kind) {
 }
 function createCiv(def, x, z) {
   const mesh = buildCivilian(def.kind); mesh.position.set(x, 0, z); scene.add(mesh);
-  const hp = def.kind === 'smith' ? 170 : def.kind === 'child' ? 60 : 80;
+  const hp = def.kind === 'smith' ? 170 : def.kind === 'sapper' ? 130 : def.kind === 'wounded' ? 50 : def.kind === 'child' ? 60 : 80;
   const c = { isCiv: true, def, name: def.name, kind: def.kind, x, z, dx: 0, dz: 1, hp, maxHp: hp, state: 'follow', dead: false, deadT: 0,
     phase: rand(0, 6), moving: 0, mesh, swingT: 0, swingCd: 0, swingHit: false, seat: -1, gold: 0, kills: 0 };
   civs.push(c); return c;
 }
 function removeCivs() { for (const c of civs) scene.remove(c.mesh); civs.length = 0; }
-function civTargetable(c) { return !c.dead && (c.state === 'follow' || c.state === 'toChurch' || c.state === 'toCarriage'); }
+function civTargetable(c) { return !c.dead && (c.state === 'follow' || c.state === 'toChurch' || c.state === 'toCarriage' || c.state === 'work' || c.state === 'goto' || c.state === 'safe'); }
 function damageCiv(c, dmg) {
   if (!civTargetable(c)) return;
   c.hp -= dmg;
@@ -3101,6 +3118,7 @@ function updateCivs(dt) {
     if (c.dead) { c.deadT += dt; c.mesh.rotation.x = -Math.PI / 2 * Math.min(1, Math.pow(c.deadT / 0.6, 2)); continue; }
     if (c.state === 'church') { c.mesh.visible = false; continue; }
     c.mesh.visible = true;
+    if (c.state === 'lying') { c.mesh.position.set(c.x, 0.2, c.z); c.mesh.rotation.set(-Math.PI / 2, c.phase, 0); continue; }
     if (c.state === 'aboard') {
       const S = ROOF[c.seat % ROOF.length];
       _v2.set(S[0], S[1], S[2]); carriage.mesh.localToWorld(_v2);
@@ -3112,7 +3130,7 @@ function updateCivs(dt) {
     }
     let thr = null, td = 1e9;
     for (const z of zombies) { if (z.dead || z.rise > 0) continue; const d = Math.hypot(z.x - c.x, z.z - c.z); if (d < td) { td = d; thr = z; } }
-    if (c.kind === 'smith') {
+    if (c.kind === 'smith' || c.kind === 'sapper') {
       c.swingCd -= dt;
       if (thr && td < 1.9 && c.swingT <= 0 && c.swingCd <= 0) { c.swingT = 0.7; c.swingHit = false; c.swingCd = 1.25; }
       if (c.swingT > 0) {
@@ -3138,22 +3156,26 @@ function updateCivs(dt) {
     } else if (c.state === 'toChurch') {
       tx = SB.churchDoor.x; tz = SB.churchDoor.z + 1;
       if (Math.hypot(tx - c.x, tz - c.z) < 1.6) { c.state = 'church'; continue; }
-    } else if (c.state === 'toCarriage') {
+    } else if (c.state === 'work') { tx = c.wx; tz = c.wz; arrive = 0.4; }
+    else if (c.state === 'goto' || c.state === 'safe') { tx = c.gx; tz = c.gz; arrive = 0.6; if (c.state === 'goto' && Math.hypot(tx - c.x, tz - c.z) < 0.8) c.state = 'safe'; }
+    else if (c.state === 'toCarriage') {
       tx = carriage.x - carriage.dx * 2.5; tz = carriage.z - carriage.dz * 2.5;
       if (Math.hypot(tx - c.x, tz - c.z) < 1.5) { c.state = 'aboard'; c.seat = civs.filter((o) => o.state === 'aboard').length - 1; sfx('door'); continue; }
     }
     const dd = Math.hypot(tx - c.x, tz - c.z);
     let sp = 0, mx = 0, mz = 0;
-    if (dd > arrive && !(c.kind === 'smith' && c.swingT > 0)) {
+    if (dd > arrive && !((c.kind === 'smith' || c.kind === 'sapper') && c.swingT > 0)) {
       sp = dd > 6 ? 4.7 : dd > 2 ? 3.6 : 1.8;
-      if (thr && td < 6 && c.kind !== 'smith') sp = Math.max(sp, 4.2);
+      if (thr && td < 6 && c.kind !== 'smith' && c.kind !== 'sapper') sp = Math.max(sp, 4.2);
+      if (c.kind === 'wounded') sp *= 0.55;
       const md = moveDir(c, tx, tz); if (md) { mx = md[0]; mz = md[1]; } else sp = 0;
     }
     c.x += mx * sp * dt; c.z += mz * sp * dt;
     collideCircle(c, 0.33);
     if (carriage.on) pushCarriage(c, 0.33);
     let fx = mx, fz = mz;
-    if (c.kind === 'smith' && thr && td < 2.5) { fx = thr.x - c.x; fz = thr.z - c.z; }
+    if ((c.kind === 'smith' || c.kind === 'sapper') && thr && td < 2.5) { fx = thr.x - c.x; fz = thr.z - c.z; }
+    else if (c.state === 'work' && sp < 0.1) { fx = 0; fz = -1; }
     else if (sp < 0.1) { fx = -Math.sin(P.yaw); fz = -Math.cos(P.yaw); if (c.state !== 'follow') { fx = c.dx; fz = c.dz; } }
     const fl = Math.hypot(fx, fz) || 1;
     c.dx += (fx / fl - c.dx) * damp(8, dt); c.dz += (fz / fl - c.dz) * damp(8, dt);
@@ -3162,8 +3184,10 @@ function updateCivs(dt) {
     const sw = Math.sin(c.phase) * Math.min(1, c.moving);
     u.legL.rotation.x = sw * 0.6; u.legR.rotation.x = -sw * 0.6;
     u.armL.rotation.x = -sw * 0.5 - (thr && td < 5 && c.kind === 'child' ? 1.2 : 0);
-    if (c.kind === 'smith' && c.swingT > 0) { const k = 1 - c.swingT / 0.7; u.armR.rotation.x = k < 0.5 ? lerp(-0.6, -2.9, k / 0.5) : lerp(-2.9, -0.5, (k - 0.5) / 0.5); }
+    if ((c.kind === 'smith' || c.kind === 'sapper') && c.swingT > 0) { const k = 1 - c.swingT / 0.7; u.armR.rotation.x = k < 0.5 ? lerp(-0.6, -2.9, k / 0.5) : lerp(-2.9, -0.5, (k - 0.5) / 0.5); }
+    else if (c.state === 'work' && sp < 0.1) u.armR.rotation.x = -1.6 + Math.abs(Math.sin(story.time * 5 + c.phase)) * -1.0;
     else u.armR.rotation.x = sw * 0.5 - (c.kind === 'smith' ? 0.3 : 0);
+    if (c.kind === 'wounded') { u.armL.rotation.set(-1.2, 0, 0.5); u.body.rotation.z = 0.08; }
     u.body.rotation.x = c.kind === 'old' ? 0.22 : sp > 4 ? 0.15 : 0;
     c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.set(0, Math.atan2(c.dx, c.dz), 0);
   }
@@ -3493,6 +3517,7 @@ function storyMelee(dmg) {
   barricadeHit(dmg, cx, 1.2, cz); sfx('thud');
 }
 function storyAmbient(dt) {
+  if (CH && CH.n === 2) { ch2Spawn(dt, story.amb); return; }
   const A = story.amb; if (!A) return;
   A.t -= dt; if (A.t > 0) return; A.t = A.every;
   const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
@@ -3712,25 +3737,25 @@ function saveCheckpoint(step) {
 }
 function renderObjList() {
   const from = Math.max(0, story.step - 3);
-  $('objlist').innerHTML = STORY_STEPS.slice(from, story.step + 1).map((s, k) => `<li class="${from + k < story.step ? 'done' : 'now'}">${s.title}</li>`).join('')
-    + (story.step < STORY_STEPS.length - 1 ? '<li class="next">…</li>' : '');
+  $('objlist').innerHTML = CH.steps.slice(from, story.step + 1).map((s, k) => `<li class="${from + k < story.step ? 'done' : 'now'}">${s.title}</li>`).join('')
+    + (story.step < CH.steps.length - 1 ? '<li class="next">…</li>' : '');
 }
 function enterStep(i, resumed) {
   story.step = i; story.st = { t: 0 }; story.use = null; story.holdT = 0; story.amb = null; story.mark = null;
-  if (CK_STEPS.includes(i) && !resumed) { saveCheckpoint(i); if (i > 0) flashHint('Checkpoint reached.'); }
-  const S = STORY_STEPS[i];
+  if (CH.ck.includes(i) && !resumed) { if (CH.save) CH.save(i); else saveCheckpoint(i); if (i > 0) flashHint('Checkpoint reached.'); }
+  const S = CH.steps[i];
   banner(S.title, S.desc); sfx(i === 0 ? 'drum' : 'order');
-  if (NARR_MP3['c1obj' + i]) narrate('c1obj' + i, { delay: 0.6, queue: true });
+  if (NARR_MP3[CH.key + 'obj' + i]) narrate(CH.key + 'obj' + i, { delay: 0.6, queue: true });
   renderObjList();
-  STEP_FN[i].enter(story.st, resumed);
+  CH.fns[i].enter(story.st, resumed);
 }
 function updateStory(dt) {
   story.time += dt;
-  const st = story.st, F = STEP_FN[story.step];
+  const st = story.st, F = CH.fns[story.step];
   st.t += dt;
   const r = F.update(st, dt) || {};
   story.sub = r.sub || ''; story.mark = r.mark || null;
-  if (st.doneT !== undefined) { st.doneT -= dt; if (st.doneT <= 0) { st.doneT = undefined; if (story.step + 1 < STEP_FN.length && game.state === 'playing') enterStep(story.step + 1); return; } }
+  if (st.doneT !== undefined) { st.doneT -= dt; if (st.doneT <= 0) { st.doneT = undefined; if (story.step + 1 < CH.fns.length && game.state === 'playing') enterStep(story.step + 1); return; } }
   let use = null;
   if (r.use && player.alive && !cmd.on) {
     let bd = 1e9;
@@ -3873,26 +3898,24 @@ function finishFinale() {
   fin.bit = fin.killed = false;
   const saved = civs.filter((c) => !c.dead && c.state === 'aboard').length;
   const guard = mates.filter((m) => !m.dead).length - fin.extra;
-  $('d-saved').textContent = `${saved} of 4`; $('d-guard').textContent = String(Math.max(0, guard)); $('d-kills').textContent = String(game.kills);
-  const s = Math.floor(story.time); $('d-time').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  $('d-lede').textContent = `Saint-Aubin burns behind them. ${fin.A.name} rides with the regiment, his cuff buttoned tight over the bite. No one has noticed. Yet.`;
-  try { localStorage.setItem('pp-story', JSON.stringify({ ch1: { done: true, infected: fin.A.name, saved } })); } catch (e) { /* storage blocked */ }
+  markChapterDone(1, { infected: fin.A.name, saved });
+  setDoneScreen({ eyebrow: 'Chapter I complete', title: 'The Burning Village', lede: `Saint-Aubin burns behind them. ${fin.A.name} rides with the regiment, his cuff buttoned tight over the bite. No one has noticed. Yet.`,
+    stats: [['Villagers saved', `${saved} of 4`], ['Guard standing', Math.max(0, guard)], ['Your kills', game.kills], ['Time', fmtTime(story.time)]] });
   show('scr-done');
   narrate('c1end', { delay: 0.8 });
 }
-function storyDone() { try { const s = JSON.parse(localStorage.getItem('pp-story') || 'null'); return !!(s && s.ch1 && s.ch1.done); } catch (e) { return false; } }
+
 function storyFail(title, text, line = 'over') {
   if (game.state !== 'playing') return;
   game.state = 'over'; closeCommandUI();
   if (document.pointerLockElement) document.exitPointerLock();
-  $('o-eyebrow').textContent = 'Chapter I · The Burning Village'; $('o-title').textContent = title;
+  $('o-eyebrow').textContent = `Chapter ${CH.roman} · ${CH.title}`; $('o-title').textContent = title;
   $('o-text').textContent = text; $('o-text').hidden = false;
-  const labels = ['Objective', 'Your kills', 'Guard kills', 'Villagers alive'];
-  const vals = [`${story.step + 1} of 10`, game.kills, game.guardKills, civs.filter((c) => !c.dead).length];
+  const fs = CH.failStats(), labels = fs.map((f) => f[0]), vals = fs.map((f) => f[1]);
   labels.forEach((l, i) => { $('o-l' + (i + 1)).textContent = l; });
   $('o-wave').textContent = vals[0]; $('o-kills').textContent = vals[1]; $('o-gkills').textContent = vals[2]; $('o-left').textContent = vals[3];
   $('btn-again').textContent = 'Retry from checkpoint';
-  $('o-best').textContent = story.ck ? `Checkpoint: ${STORY_STEPS[story.ck.step].title}` : '';
+  $('o-best').textContent = story.ck ? `Checkpoint: ${CH.steps[story.ck.step].title}` : '';
   show('scr-over'); $('hud').hidden = true; $('objmark').hidden = true;
   narrate(line, { delay: 0.8 });
 }
@@ -3902,6 +3925,7 @@ const ATMOS = {
   dusk: { fog: 0x56565a, near: 16, far: 92, top: 0x2a3140, glow: 0xd08a52, glowDir: [-0.75, 0.32, -0.58], hemiSky: 0x939eae, hemiGround: 0x3b3226, hemi: 0.78, sunCol: 0xffb57a, sun: 0.85, dir: [-0.75, 0.32, -0.58] },
   noon: { fog: 0x8c8b82, near: 24, far: 118, top: 0x4d6a8e, glow: 0xf3d79a, glowDir: [-0.6, 0.5, -0.4], hemiSky: 0xbcc4cc, hemiGround: 0x4a3e2a, hemi: 0.82, sunCol: 0xffe2b0, sun: 1.0, dir: [-0.6, 0.62, -0.4] },
   mist: { fog: 0x868d92, near: 10, far: 82, top: 0x5a6a7e, glow: 0xe6dcc6, glowDir: [0.5, 0.25, -0.8], hemiSky: 0xc0ccd8, hemiGround: 0x3e4436, hemi: 0.92, sunCol: 0xfff0d8, sun: 0.7, dir: [0.5, 0.45, -0.7] },
+  overcast: { fog: 0x7d8286, near: 12, far: 86, top: 0x5a636e, glow: 0xc8c4b8, glowDir: [0.4, 0.3, 0.8], hemiSky: 0xaab4be, hemiGround: 0x3e4034, hemi: 0.88, sunCol: 0xe8e8e8, sun: 0.55, dir: [0.4, 0.7, 0.5] },
   night: { fog: 0x1d1512, near: 9, far: 80, top: 0x07070c, glow: 0x8a3e14, glowDir: [0, 0.06, -1], hemiSky: 0x5a6888, hemiGround: 0x2e1c10, hemi: 0.5, sunCol: 0x93a4cc, sun: 0.38, dir: [0.35, 0.8, 0.45] },
 };
 function setAtmos(a) {
@@ -3915,6 +3939,7 @@ const MAPS = {
   crossroads: { name: 'Windmill Crossroads', blurb: 'Open fields, hedgerows and a turning mill. Long sightlines for volleys, and nowhere to hide.', build: buildCrossroads, atmos: 'noon', start: [0, 13, 0], view: [0, 4, 13, 6] },
   river: { name: 'River Crossing', blurb: 'A stone bridge and a plank footbridge over the Aube. Hold the crossings or be cut off.', build: buildRiver, atmos: 'mist', start: [0, 14, 0], view: [0, 3, 12, 4.5] },
   fort: { name: 'The Star Fort', blurb: 'Hold a bastioned fort against far more of them. They batter the gate and climb their own dead to reach the walls.', build: buildFort, atmos: 'dusk', start: [0, 6, Math.PI], view: [0, 0, 30, 15] },
+  saxony: { name: 'The Elbe crossing', story: true, build: buildSaxony, atmos: 'overcast', start: [0, 52, 0], view: [0, 40, 14, 5] },
   burning: { name: 'Saint-Aubin', story: true, build: buildBurning, atmos: 'night', start: [0, 52, 0], view: [0, 47, 12, 4.5] },
 };
 const ENDLESS_MAPS = ['village', 'crossroads', 'river'];
@@ -3924,7 +3949,7 @@ function loadMap(id) {
   for (const g of mapGeos) g.dispose(); mapGeos.length = 0;
   for (const m of mapMats) { if (m.map) m.map.dispose(); m.dispose(); } mapMats.length = 0;
   colliders.length = 0; spawnPoints.length = 0; fires.length = 0; animated.length = 0;
-  cartPos.x = cartPos.z = 9999; SB = null; FORT = null; hideCarriage(); clearShells();
+  cartPos.x = cartPos.z = 9999; SB = null; FORT = null; SX = null; hideCarriage(); clearShells();
   tops.length = 0; ramps.length = 0; WALL_H = 4;
   curMap = id; mapDef = MAPS[id];
   mapDef.build(); setAtmos(ATMOS[mapDef.atmos]); rebuildNav();
@@ -3933,14 +3958,18 @@ const bestKey = (id) => id === 'village' ? 'pp-best-wave' : 'pp-best-wave-' + id
 function bestFor(id) { try { return +localStorage.getItem(bestKey(id)) || 0; } catch (e) { return 0; } }
 
 /* ---------------- Title: choose a mode ---------------- */
-const titleSel = { mode: 'story', map: 'village' };
+const titleSel = { mode: 'story', map: 'village', ch: 1 };
 try { const s = JSON.parse(localStorage.getItem('pp-title') || 'null'); if (s && ['story', 'endless', 'siege'].includes(s.mode)) titleSel.mode = s.mode; if (s && ENDLESS_MAPS.includes(s.map)) titleSel.map = s.map; } catch (e) { /* storage blocked */ }
 function renderPick() {
   document.querySelectorAll('.mode').forEach((b) => { const on = b.dataset.mode === titleSel.mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   const el = $('pick');
   if (titleSel.mode === 'story') {
-    el.innerHTML = `<button type="button" class="pick-item on" data-ch="1"><b>Chapter I · The Burning Village</b><span>A distress call from Saint-Aubin. By the time the regiment arrives, the village is already overrun.</span><em>${storyDone() ? 'Completed' : 'Ten objectives · checkpoints along the way'}</em></button>`
-      + '<button type="button" class="pick-item" disabled><b>Chapter II</b><span>In preparation.</span></button>';
+    if (!chapterOpen(titleSel.ch) || !CHAPTERS[titleSel.ch - 1].ready) titleSel.ch = 1;
+    el.innerHTML = '<p class="campaign">The Last March · a campaign in five chapters</p>' + CHAPTERS.map((C) => {
+      const open = C.ready && chapterOpen(C.n), done = chapterDone(C.n);
+      const note = !C.ready ? 'In preparation' : !open ? `Finish Chapter ${CHAPTERS[C.n - 2].roman} to unlock` : done ? 'Completed' : 'Ready';
+      return `<button type="button" class="pick-item${C.n === titleSel.ch ? ' on' : ''}" data-ch="${C.n}" ${open ? '' : 'disabled'}><b>Chapter ${C.roman} · ${C.title}</b><span>${C.blurb}</span><em>${note}</em></button>`;
+    }).join('');
   } else if (titleSel.mode === 'siege') {
     const M = MAPS.fort, b = bestFor('fort');
     el.innerHTML = `<button type="button" class="pick-item on" data-siege="1"><b>${M.name}</b><span>${M.blurb} You raise the army from a war chest of 10,000 francs.</span><em>${b ? 'Furthest stand: wave ' + b : 'Not yet held'}</em></button>`;
@@ -3949,9 +3978,10 @@ function renderPick() {
   }
   $('btn-brief').hidden = titleSel.mode !== 'endless';
   $('btn-start').textContent = titleSel.mode === 'story' ? 'Begin the chapter' : 'Open the war chest';
+  $('btn-start').disabled = titleSel.mode === 'story' && !(CHAPTERS[titleSel.ch - 1].ready && chapterOpen(titleSel.ch));
 }
 function applyTitleSel() {
-  const id = titleSel.mode === 'story' ? 'burning' : titleSel.mode === 'siege' ? 'fort' : titleSel.map;
+  const id = titleSel.mode === 'story' ? CHAPTERS[titleSel.ch - 1].map : titleSel.mode === 'siege' ? 'fort' : titleSel.map;
   if (curMap !== id) loadMap(id);
   game.mode = titleSel.mode; story.on = false; hideCarriage();
   resetGame(); game.state = 'title';
@@ -3960,7 +3990,8 @@ function applyTitleSel() {
 }
 $('scr-title').addEventListener('click', (e) => {
   const m = e.target.closest('.mode'); if (m) { titleSel.mode = m.dataset.mode; applyTitleSel(); return; }
-  const p = e.target.closest('.pick-item[data-map]'); if (p) { titleSel.map = p.dataset.map; applyTitleSel(); }
+  const p = e.target.closest('.pick-item[data-map]'); if (p) { titleSel.map = p.dataset.map; applyTitleSel(); return; }
+  const c = e.target.closest('.pick-item[data-ch]'); if (c && !c.disabled) { titleSel.ch = +c.dataset.ch; applyTitleSel(); }
 });
 function updateObjMark() {
   const el = $('objmark'), M = story.on && game.state === 'playing' ? story.mark : null;
@@ -4415,6 +4446,421 @@ $('btn-deploy').addEventListener('click', () => { if (chestCount()) deploy(); })
 $('btn-chest-back').addEventListener('click', () => toTitle());
 $('cmd-start').addEventListener('click', startFirstWave);
 
+
+/* ---------------- Campaign: the chapters ---------------- */
+// Chapter I is the original chapter; this only describes it to the menus. Its code above is unchanged.
+const CH1 = {
+  n: 1, roman: 'I', title: 'The Burning Village', key: 'c1', captain: false, who: 'Napoléon I', ready: true, map: 'burning',
+  blurb: 'A distress call from Saint-Aubin. By the time the regiment arrives, the village is already overrun.',
+  intro: {
+    eyebrow: 'Chapter I · Saint-Aubin, February 1814', button: 'March in',
+    paras: ['A rider found the regiment at dawn, his horse lathered, a letter from the curé of Saint-Aubin crushed in his fist. The dead are in the streets. The living are hiding in their cellars. Send soldiers.',
+      'By the time the Guard comes over the last rise, the smoke can be seen for a league. The church bell is silent, and someone has barricaded the gate.'],
+    manualTitle: 'In Saint-Aubin',
+    manual: [['Hold E', 'Search houses and crates, ring the bell'], ['Tab', 'Command the Guard. They start out following you'], ['The diamond', 'Marks the next objective, with its distance'], ['Villagers', 'Follow you once found. The infected want them too'], ['Checkpoints', 'At the church, its defence, the cemetery and the escape']],
+  },
+  steps: STORY_STEPS, fns: STEP_FN, ck: CK_STEPS, ckPos: CK_POS,
+  dead: ['The Emperor has fallen', 'Saint-Aubin is lost, and the Guard with it.', 'c1dead'],
+  failStats: () => [['Objective', `${story.step + 1} of 10`], ['Your kills', game.kills], ['Guard kills', game.guardKills], ['Villagers alive', civs.filter((c) => !c.dead).length]],
+  start: (ck) => storyStart(ck),
+};
+const stub = (n, roman, title, blurb) => ({ n, roman, title, ready: false, blurb });
+
+// Chapter I keeps its own code untouched; every chapter is described here so the menus, HUD and screens can serve them all.
+let CH = null;
+const CHAPTERS = [];
+function chapterSave() { try { return JSON.parse(localStorage.getItem('pp-story') || 'null') || {}; } catch (e) { return {}; } }
+function chapterDone(n) { const s = chapterSave(); return !!(s[`ch${n}`] && s[`ch${n}`].done); }
+function markChapterDone(n, extra) { const s = chapterSave(); s[`ch${n}`] = Object.assign({ done: true }, extra || {}); try { localStorage.setItem('pp-story', JSON.stringify(s)); } catch (e) { /* storage blocked */ } }
+const chapterOpen = (n) => n === 1 || chapterDone(n - 1);
+function setDoneScreen(o) {
+  $('d-eyebrow').textContent = o.eyebrow; $('d-title').textContent = o.title; $('d-lede').textContent = o.lede;
+  o.stats.forEach(([l, v], i) => { $('d-l' + (i + 1)).textContent = l; $(['d-saved', 'd-guard', 'd-kills', 'd-time'][i]).textContent = String(v); });
+  const next = CHAPTERS[CH.n];
+  $('btn-done-next').hidden = !next || !next.ready;
+  $('d-meta').textContent = next ? (next.ready ? `Next: Chapter ${next.roman} · ${next.title}` : `Chapter ${next.roman} is in preparation.`) : 'The campaign is over.';
+}
+const fmtTime = (t) => { const s = Math.floor(t); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function fillChapterIntro() {
+  const I = CH.intro;
+  $('ci-eyebrow').textContent = I.eyebrow; $('ci-title').textContent = CH.title;
+  $('ci-text').innerHTML = I.paras.map((p) => `<p>${p}</p>`).join('');
+  $('ci-manual-h').textContent = I.manualTitle;
+  $('ci-manual').innerHTML = I.manual.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  $('btn-chapter').textContent = I.button;
+  $('story-ch').textContent = `Chapter ${CH.roman} · ${CH.title}`;
+}
+function startChapter(n, ck) {
+  CH = CHAPTERS[n - 1];
+  CH.start(ck);
+  fillChapterIntro();
+}
+// a short scene of captions over a moving camera, used to close chapters II to V
+const endC = { on: false, t: 0, caps: [], ci: -2, cam0: new THREE.Vector3(), cam1: new THREE.Vector3(), look: new THREE.Vector3(), end: 0, then: null };
+function playEnding(caps, cam0, cam1, look, then) {
+  game.state = 'cutscene'; closeCommandUI(); cmd.k = 0; mouseAim = false; for (const k in keys) keys[k] = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  endC.on = true; endC.t = 0; endC.ci = -2; endC.then = then;
+  endC.caps = []; let at = 0.6;
+  for (const c of caps) { const len = Math.max(4, c.length * 0.055); endC.caps.push([at, at + len, c]); at += len; }
+  endC.end = at + 1; endC.cam0.set(...cam0); endC.cam1.set(...cam1); endC.look.set(...look);
+  $('hud').hidden = true; $('objmark').hidden = true; $('cine').hidden = false; $('cine-cap').textContent = ''; $('cine-cap').classList.remove('show');
+}
+function updateEnding(dt) {
+  endC.t += dt;
+  const ci = endC.caps.findIndex((c) => endC.t >= c[0] && endC.t < c[1]);
+  if (ci !== endC.ci) { endC.ci = ci; const el = $('cine-cap'); if (ci >= 0) el.textContent = endC.caps[ci][2]; el.classList.toggle('show', ci >= 0); }
+  camera.position.lerpVectors(endC.cam0, endC.cam1, ease(clamp(endC.t / endC.end, 0, 1))); camera.lookAt(endC.look);
+  if (Math.abs(camera.fov - 55) > 0.05) { camera.fov = 55; camera.updateProjectionMatrix(); }
+  if (endC.t > endC.end) finishEnding();
+}
+function finishEnding() {
+  if (!endC.on) return;
+  endC.on = false; $('cine').hidden = true; narrStop();
+  game.state = 'done';
+  if (endC.then) endC.then();
+  show('scr-done');
+}
+
+/* ---------------- Carrying, and manning a gun yourself ---------------- */
+const vmCarry = new THREE.Group(); vmScene.add(vmCarry); vmCarry.visible = false;
+for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 0.13), new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.8 })); b.position.set(0, i * 0.065, (i % 2) * 0.02); vmCarry.add(b); }
+vmCarry.position.set(0.05, -0.42, -0.6); vmCarry.rotation.set(0.1, 0.25, 0.05);
+let manGun = null;
+function setCarry(on) {
+  player.carry = on;
+  if (on) { vmGun.visible = false; vmSword.visible = false; weapon.reloading = false; mouseAim = false; }
+  else { vmGun.visible = weapon.slot === 'gun'; vmSword.visible = weapon.slot === 'sword'; }
+  vmCarry.visible = on;
+}
+function mountGun(g) {
+  manGun = g; player.manning = g; mouseAim = false; weapon.reloading = false;
+  vmGun.visible = false; vmSword.visible = false;
+  player.yaw = g.yaw + Math.PI; player.pitch = -0.12;
+  if (g.mesh.userData.crew) g.mesh.userData.crew.visible = false;
+  flashHint(TOUCH ? 'FIRE to shoot · USE to leave the gun' : 'Click to fire · E to leave the gun');
+}
+function leaveGun() {
+  if (!manGun) return;
+  manGun = null; player.manning = null;
+  vmGun.visible = weapon.slot === 'gun'; vmSword.visible = weapon.slot === 'sword';
+}
+function updateManned(dt) {
+  const g = manGun; if (!g) return;
+  g.reload = Math.max(0, g.reload - dt);
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  // stand at the breech, a little to the right, so the barrel does not hide the target
+  const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+  player.x = g.x - fx * 1.5 + rx * 0.75; player.z = g.z - fz * 1.5 + rz * 0.75; player.vx = player.vz = 0;
+  g.mesh.rotation.y = Math.atan2(fx, fz);
+  const u = g.mesh.userData; u.barrel.rotation.x = clamp(player.pitch * 0.6, -0.35, 0.15) - 0.02;
+  g.recoil = Math.max(0, (g.recoil || 0) - dt * 2); u.barrel.position.z = 0.25 - g.recoil * 0.35;
+}
+function manFire() {
+  const g = manGun;
+  if (g.reload > 0) { flashHint('The gun is being loaded.'); return; }
+  camera.getWorldDirection(_fwd);
+  let t = 90;
+  if (_fwd.y < -0.01) t = Math.min(90, camera.position.y / -_fwd.y);
+  const tx = camera.position.x + _fwd.x * t, tz = camera.position.z + _fwd.z * t;
+  const u = g.mesh.userData; g.mesh.updateMatrixWorld(true); u.tip.getWorldPosition(_v2);
+  const d = Math.hypot(tx - g.x, tz - g.z);
+  smokeBurst(_v2, _fwd.clone().setY(0.08), 26);
+  emit('flash', _v2.x, _v2.y, _v2.z, 0, 0, 0, 0.1, 0.8, 1.6, 0xffc27a, 1);
+  sfx('cannon', 0, 0.9); player.shake = 0.35; g.recoil = 1; g.reload = 4;
+  const mesh = new THREE.Mesh(shellGeo, shellMat); mesh.position.copy(_v2); scene.add(mesh);
+  shells.push({ mesh, x0: _v2.x, y0: _v2.y, z0: _v2.z, x1: tx + rand(-0.6, 0.6), z1: tz + rand(-0.6, 0.6), y1: 0.2, t: 0, dur: Math.max(0.2, d / 90), by: null });
+  alertZombies(g.x, g.z, 30);
+}
+
+/* ---------------- Chapter II map: the Elbe crossing ---------------- */
+let SX = null;
+function buildSaxony() {
+  SX = { piles: [], sections: [], battery: [], spawnS: [[-56, 22], [56, 26], [-50, 50], [48, 52], [0, 58], [-24, 58], [24, 58]], spawnN: [[-56, -30], [56, -34], [0, -58], [-30, -56], [30, -56]],
+    work: [{ x: -1.8, z: 4.8 }, { x: 0, z: 4.8 }, { x: 1.8, z: 4.8 }], hosp: { x: -11, z: 22 }, post: { x: 0, z: -18 }, prog: 0, mat: 0, walk: false, whole: false };
+  groundMesh(74, 82, 56);
+  strip(0, 8, 0, 64, 6); strip(0, -8, 0, -64, 6); strip(-60, 22, 60, 22, 4, 0.012);
+  strip(-100, 8.4, 100, 8.4, 1.8, 0.013, [66, 58, 46]); strip(-100, -8.4, 100, -8.4, 1.8, 0.013, [66, 58, 46]);
+  // the river, fourteen yards of cold water; the only other crossing is a ford far to the east
+  const wm = mm(new THREE.MeshLambertMaterial({ color: 0x2a4048 }));
+  addMesh(mg(new THREE.PlaneGeometry(260, 14.4)), wm, 0, 0.03, 0, false).rotation.x = -Math.PI / 2;
+  const ft = makeTex(120, 150, 160, 90, 900, 1); ft.repeat.set(30, 2);
+  addMesh(mg(new THREE.PlaneGeometry(260, 14.2)), mm(new THREE.MeshBasicMaterial({ map: ft, transparent: true, opacity: 0.15, depthWrite: false })), 0, 0.045, 0, false).rotation.x = -Math.PI / 2;
+  animated.push((dt) => { ft.offset.x -= dt * 0.04; });
+  addCollider(-34.8, 0, 62.4, 14, 0.4, 'water'); addCollider(23.8, 0, 40.4, 14, 0.4, 'water'); addCollider(59, 0, 14, 14, 0.4, 'water');
+  const stoneM = mat(0x7e786e);
+  for (let x = 44.5; x < 52; x += 1.3) for (let z = -6.5; z < 7; z += 1.6) block(x + rand(-0.3, 0.3), 0.05, z + rand(-0.3, 0.3), rand(0.6, 1.1), 0.12, rand(0.5, 0.9), stoneM, false);
+  // the bridge: eight sections of deck on stone piers; the middle four are smashed
+  for (const pz of [-6, -2, 2, 6]) block(0, -0.4, pz, 7.6, 1.2, 1.4, stoneM, false);
+  const deckM = mat(0x5e4a34), railM = mat(0x4a3a2a);
+  for (let k = 0; k < 8; k++) {
+    const z0 = 6 - 2 * k, g = new THREE.Group(); g.position.set(0, 0, z0 + 1); world.add(g);
+    block(0, 0.16, 0, 7, 0.24, 2.02, deckM, true, g);
+    for (const sx of [-3.35, 3.35]) { block(sx, 0.75, 0, 0.16, 0.12, 2.02, railM, true, g); block(sx, 0.45, 0, 0.16, 0.7, 0.16, railM, true, g); }
+    const broken = k >= 2 && k <= 5;
+    g.visible = !broken;
+    SX.sections.push({ g, z0, z1: z0 + 2, broken, fallen: false, fallT: 0 });
+  }
+  // splintered stubs either side of the gap
+  for (const [z, s] of [[4.1, 1], [-4.1, -1]]) for (let i = 0; i < 6; i++) { const b = block(-2.8 + i * 1.1, 0.18, z - s * rand(0.1, 0.6), 0.22, 0.2, rand(0.5, 1.3), deckM); b.rotation.x = rand(-0.3, 0.3) * s; }
+  // a narrow plank walkway the engineers lay first, then the full deck
+  SX.walkway = new THREE.Group(); SX.walkway.visible = false; world.add(SX.walkway);
+  for (let z = -4; z < 4; z += 0.5) block(rand(-0.1, 0.1), 0.2, z + 0.25, 1.8, 0.1, 0.42, mat(0x8a6a44), true, SX.walkway);
+  SX.gapC = addCollider(0, 0, 7, 8, 0.4, 'water');
+  for (const sx of [-3.45, 3.45]) addCollider(sx, 0, 0.3, 16, 1.0);
+  // the camp on the south bank: tents, wagons, the field hospital, a battery of two guns
+  const canvas = mat(0xd9d1bd);
+  for (const [x, z] of [[-18, 14], [-24, 18], [18, 30], [24, 34], [-20, 34], [8, 32]]) { const t = addMesh(mg(new THREE.ConeGeometry(2.2, 2.6, 4)), canvas, x, 1.3, z); t.rotation.y = Math.PI / 4; addCollider(x, z, 3, 3, 2.6); }
+  const ht = addMesh(mg(new THREE.ConeGeometry(4, 3.4, 4)), canvas, SX.hosp.x, 1.7, SX.hosp.z - 2.6); ht.rotation.y = Math.PI / 4; ht.scale.set(1.3, 1, 1); addCollider(SX.hosp.x, SX.hosp.z - 2.6, 6.4, 5, 3.4);
+  block(SX.hosp.x + 0.4, 2.9, SX.hosp.z - 0.4, 0.6, 0.6, 0.05, mat(0xffffff), false); block(SX.hosp.x + 0.4, 2.9, SX.hosp.z - 0.38, 0.5, 0.14, 0.05, mat(0xb2242a), false); block(SX.hosp.x + 0.4, 2.9, SX.hosp.z - 0.38, 0.14, 0.5, 0.05, mat(0xb2242a), false);
+  crate(-6, 14); crate(-6.9, 14.3, 0.8); barrel(6, 15); barrel(6.8, 15.6); crate(14, 40); barrel(-14, 40);
+  addFire(-15, 0.3, 26, 0.35); addFire(16, 0.3, 24, 0.35);
+  for (const [x, z] of [[12, 17], [17, 17]]) {
+    const mesh = buildCannon(); mesh.position.set(x, 0, z); world.add(mesh);
+    SX.battery.push({ x, z, yaw: 0, mesh, reload: 0, recoil: 0 }); addCollider(x, z, 1.6, 2.6, 1.3);
+  }
+  block(14.5, 0.45, 19.4, 8, 0.9, 1.2, mat(0x6a5a44));  addCollider(14.5, 19.4, 8, 1.2, 0.9);
+  // where the timber is: a sawmill, a barn, a wrecked wagon
+  const plank = mat(0x9a7a50);
+  for (const [x, z, name] of [[-32, 26, 'sawmill'], [33, 31, 'barn'], [9, 45, 'wagon']]) {
+    const pile = new THREE.Group(); pile.position.set(x, 0, z); world.add(pile);
+    for (let i = 0; i < 5; i++) block(0, 0.12 + i * 0.13, (i % 2) * 0.1, 2.2, 0.12, 0.5, plank, true, pile);
+    SX.piles.push({ x, z, pile, taken: false, name });
+  }
+  solid(-35, 26, 6, 4, 3, mat(0x6b5236)); const sr = roofMesh(6, 4, 1.4, 0x4f3b2c); sr.position.set(-35, 3, 26); world.add(sr);
+  house(37, 31, 6, 7, 4.4, { face: 'w' });
+  const ww = block(12, 0.6, 46, 3.4, 0.7, 1.6, mat(0x5a432c)); ww.rotation.z = 0.25; addCollider(12, 46, 3.4, 1.8, 1.2);
+  // the north bank: an aid post and a burned farm
+  const at = addMesh(mg(new THREE.ConeGeometry(2.6, 2.8, 4)), canvas, SX.post.x - 3, 1.4, SX.post.z - 2); at.rotation.y = Math.PI / 4; addCollider(SX.post.x - 3, SX.post.z - 2, 3.4, 3.4, 2.8);
+  tricolour(SX.post.x + 3, SX.post.z - 2);
+  house(-22, -26, 7, 6, 4, { face: 'e', burning: true, fire: 0.9 }); house(24, -30, 8, 6, 4.4, { face: 'w' });
+  spawnPoints.push(...SX.spawnS, ...SX.spawnN);
+  forest(110, (x, z) => (Math.abs(z) > 11) && !(Math.abs(x) < 6) && !(Math.abs(z - 22) < 4) && Math.max(Math.abs(x), Math.abs(z)) > 26 && !(x > 40 && x < 56), 0.3);
+}
+function setBridgeVisual() {
+  const p = SX.prog;
+  SX.sections.forEach((s, k) => { if (s.broken && !s.fallen) s.g.visible = SX.whole || p >= 60 + (k - 2) * 10; });
+}
+function openWalkway() {
+  if (SX.walk) return;
+  SX.walk = true; SX.walkway.visible = true;
+  removeCollider(SX.gapC); rebuildNav();
+  feed('The planks are down. Men can cross on foot.'); sfx('door');
+}
+
+/* ---------------- Chapter II: the engineers, the wounded ---------------- */
+const SAPPERS = [{ kind: 'sapper', name: 'Sapper Brunet' }, { kind: 'sapper', name: 'Sapper Caillaux' }, { kind: 'sapper', name: 'Sergeant-sapper Lenoir' }];
+const WOUNDED = [{ kind: 'wounded', name: 'Fusilier Aubry' }, { kind: 'wounded', name: 'Fusilier Gros' }, { kind: 'wounded', name: 'Drummer Petitjean' }, { kind: 'wounded', name: 'Corporal Vasseur' }];
+function ch2Repair(dt) {
+  if (SX.whole) return;
+  const working = civs.filter((c) => !c.dead && c.kind === 'sapper' && c.state === 'work' && Math.hypot(c.x - c.wx, c.z - c.wz) < 1.2);
+  let threatened = false;
+  for (const z of zombies) { if (z.dead) continue; for (const c of working) if (Math.hypot(z.x - c.x, z.z - c.z) < 5) { threatened = true; break; } if (threatened) break; }
+  SX.busy = working.length && !threatened;
+  if (SX.mat >= 3 && SX.busy) SX.prog = Math.min(100, SX.prog + working.length * 0.3 * dt);
+  if (SX.prog >= 60) openWalkway();
+  setBridgeVisual();
+  const alive = civs.filter((c) => c.kind === 'sapper' && !c.dead).length;
+  if (!alive) storyFail('The engineers are dead', 'Without them the bridge will never be finished. The column is trapped on the wrong bank.', 'over');
+}
+function ch2Spawn(dt, A) {
+  if (!A) return;
+  A.t -= dt; if (A.t > 0) return; A.t = A.every;
+  const alive = zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
+  if (alive >= A.cap) return;
+  const side = Math.random() < A.north ? SX.spawnN : SX.spawnS;
+  const pts = side.filter(([x, z]) => Math.hypot(x - player.x, z - player.z) > 26);
+  if (!pts.length) return;
+  const [x, z] = pick(pts), n = 1 + (Math.random() < 0.5 ? 1 : 0);
+  for (let i = 0; i < n; i++) spawnZombieAt(Math.random() < A.runners ? 'runner' : 'shambler', x + rand(-1.5, 1.5), z + rand(-1.5, 1.5));
+}
+const repairText = () => SX.mat < 3 ? `Timber: ${SX.mat} of 3` : SX.whole ? 'The bridge is whole' : `Repairs ${Math.floor(SX.prog)}%${SX.busy ? '' : ' · the engineers are under attack'}`;
+const CH2_STEPS = [
+  { title: 'Reach the damaged bridge', desc: 'Bring the column down to the river.' },
+  { title: 'Collect materials to repair it', desc: 'Carry timber to the bridge for the engineers.' },
+  { title: 'Defend the engineers while they work', desc: 'Keep the infected off the sappers.' },
+  { title: 'Operate the artillery', desc: 'Stop the horde coming down the Dresden road.' },
+  { title: 'Escort the wounded across the bridge', desc: 'Bring them over the planks to the aid post.' },
+  { title: 'Complete the repairs', desc: 'Hold the bridgehead until the bridge is whole.' },
+  { title: 'Retreat across the bridge', desc: 'Get the column over before it collapses.' },
+];
+const CH2_FNS = [
+  { // reach the bridge
+    enter() {
+      for (const [x, z] of [[-3, 34], [4, 30], [-5, 22], [3, 18], [-2, 14], [6, 12], [-9, 28]]) spawnZombieAt('shambler', x, z, { idle: { x, z } });
+      story.amb = { cap: 10, every: 8, t: 6, north: 0, runners: 0.05 };
+    },
+    update(st) {
+      if (!st.fin && Math.hypot(player.x, player.z - 10) < 9) { st.fin = true; feed('Sergeant-sapper Lenoir: "Three spans gone, captain. Bring us timber and we will bridge it."'); st.doneT = 2.5; }
+      return { sub: 'The bridge is ahead', mark: st.fin ? null : { x: 0, z: 8, y: 2.6, label: 'Bridge' } };
+    },
+  },
+  { // timber
+    enter() {
+      for (const c of civs) if (c.kind === 'sapper') { c.state = 'goto'; const w = SX.work[civs.filter((o) => o.kind === 'sapper').indexOf(c)]; c.gx = w.x; c.gz = w.z + 2; }
+      story.amb = { cap: 10, every: 7, t: 3, north: 0.15, runners: 0.1 };
+    },
+    update(st) {
+      const use = [];
+      if (!player.carry) for (const p of SX.piles) if (!p.taken) use.push({ x: p.x, z: p.z, r: 2.6, time: 1.2, label: 'Take the timber', done: () => { p.taken = true; p.pile.visible = false; setCarry(true); sfx('door'); flashHint('Bring it to the bridge.'); } });
+      if (player.carry && Math.hypot(player.x, player.z - 7) < 4.5) { setCarry(false); SX.mat++; sfx('thud'); feed(`Timber delivered: ${SX.mat} of 3`); }
+      if (SX.mat >= 3 && !st.fin) { st.fin = true; st.doneT = 2; }
+      let mark = null;
+      if (player.carry) mark = { x: 0, z: 7, y: 2.4, label: 'Bridge' };
+      else { let bd = 1e9; for (const p of SX.piles) if (!p.taken) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; mark = { x: p.x, z: p.z, y: 2, label: 'Timber' }; } } }
+      return { sub: player.carry ? 'Carrying timber · bring it to the bridge' : `Timber: ${SX.mat} of 3`, mark, use };
+    },
+  },
+  { // defend the engineers
+    enter() {
+      civs.filter((c) => c.kind === 'sapper' && !c.dead).forEach((c, i) => { c.state = 'work'; c.wx = SX.work[i].x; c.wz = SX.work[i].z; });
+      story.amb = { cap: 16, every: 3.2, t: 1, north: 0.35, runners: 0.15 };
+    },
+    update(st, dt) { ch2Repair(dt); if (SX.prog >= 35 && !st.fin) { st.fin = true; st.doneT = 2; } return { sub: repairText(), mark: null }; },
+  },
+  { // the artillery
+    enter(st) {
+      st.queue = 70; st.spawnT = 3; st.horde = [];
+      story.amb = { cap: 30, every: 6, t: 8, north: 0.5, runners: 0.15 };
+      feed('A lookout: "Column of the dead on the Dresden road! Hundreds of them!"');
+    },
+    update(st, dt) {
+      ch2Repair(dt);
+      st.spawnT -= dt;
+      if (st.queue > 0 && st.spawnT <= 0) { st.spawnT = 0.45; st.queue--; st.horde.push(spawnZombieAt(Math.random() < 0.2 ? 'runner' : 'shambler', rand(-4, 4), 58 + rand(-2, 2), { tag: 'horde' })); }
+      const left = st.horde.filter((z) => !z.dead).length + st.queue;
+      if (!left && !st.fin) { st.fin = true; if (manGun) leaveGun(); feed('The road is choked with the dead. The column holds.'); st.doneT = 2.5; }
+      const use = manGun ? null : SX.battery.map((g) => ({ x: g.x, z: g.z + 1.6, r: 2.4, time: 0.8, label: 'Man the gun', done: () => mountGun(g) }));
+      return { sub: `On the road: ${left} · ${repairText()}`, mark: manGun ? null : { x: 14.5, z: 17, y: 2.6, label: 'Battery' }, use };
+    },
+  },
+  { // the wounded
+    enter() { if (manGun) leaveGun(); story.amb = { cap: 18, every: 3.5, t: 4, north: 0.6, runners: 0.15 }; },
+    update(st, dt) {
+      ch2Repair(dt);
+      const W = civs.filter((c) => c.kind === 'wounded' && !c.dead);
+      const lying = W.filter((c) => c.state === 'lying'), safe = W.filter((c) => c.state === 'safe');
+      for (const c of W) if (c.state === 'follow' && Math.hypot(c.x - SX.post.x, c.z - SX.post.z) < 4) { c.state = 'safe'; c.gx = SX.post.x + rand(-2, 2); c.gz = SX.post.z + rand(-1, 1); feed(`${c.name} reaches the aid post.`); }
+      if (!st.fin && W.length && !lying.length && safe.length === W.length) { st.fin = true; st.doneT = 2; }
+      if (!st.fin && !W.length) { st.fin = true; feed('None of the wounded lived to cross.'); st.doneT = 2; }
+      const use = lying.length ? [{ x: SX.hosp.x, z: SX.hosp.z, r: 3, time: 1.5, label: 'Get the wounded up', done: () => { for (const c of lying) { c.state = 'follow'; c.mesh.rotation.x = 0; } feed('The wounded are on their feet. Lead them over the bridge.'); } }] : null;
+      const mark = lying.length ? { x: SX.hosp.x, z: SX.hosp.z, y: 3, label: 'Field hospital' } : { x: SX.post.x, z: SX.post.z, y: 3, label: 'Aid post' };
+      return { sub: !SX.walk ? `Waiting for the planks · ${repairText()}` : `Wounded across: ${safe.length} of ${W.length}`, mark, use };
+    },
+  },
+  { // finish the repairs
+    enter() { story.amb = { cap: 22, every: 2.6, t: 1, north: 0.45, runners: 0.2 }; },
+    update(st, dt) {
+      ch2Repair(dt);
+      if (SX.prog >= 100 && !st.fin) { st.fin = true; SX.whole = true; setBridgeVisual(); SX.walkway.visible = false; feed('Lenoir: "She will hold. Get them across!"'); sfx('fanfare'); st.doneT = 2; }
+      return { sub: repairText(), mark: { x: 0, z: 5, y: 2.6, label: 'Engineers' } };
+    },
+  },
+  { // retreat as it falls
+    enter(st) {
+      for (const m of mates) if (!m.dead) m.order = 'follow';
+      for (const c of civs) if (!c.dead && c.kind === 'sapper') c.state = 'follow';
+      st.queue = 90; st.spawnT = 1; story.amb = null; st.next = 9;
+      feed('The piers are cracking. Across, now!');
+    },
+    update(st, dt) {
+      st.spawnT -= dt;
+      if (st.queue > 0 && st.spawnT <= 0) { st.spawnT = 0.3; st.queue--; const [x, z] = pick(SX.spawnS); spawnZombieAt(Math.random() < 0.3 ? 'runner' : 'shambler', x + rand(-2, 2), z + rand(-2, 2)); }
+      // the deck goes span by span from the south bank
+      if (st.t > st.next) {
+        const s = SX.sections.find((q) => !q.fallen);
+        if (s) { collapseSection(s); st.next = st.t + 1.9; if (!player.alive || game.state !== 'playing') return {}; }
+      }
+      for (const s of SX.sections) if (s.fallen && s.fallT < 1.6) { s.fallT += dt; s.g.position.y = -2.6 * s.fallT * s.fallT; s.g.rotation.x = s.fallT * 0.5 * (s.z0 > 0 ? 1 : -1); s.g.rotation.z = s.fallT * 0.15; if (s.fallT >= 1.6) s.g.visible = false; }
+      const allDown = SX.sections.every((q) => q.fallen && q.fallT >= 1.6);
+      if (allDown && !st.fin) { st.fin = true; st.endT = 1.5; }
+      if (st.fin) { st.endT -= dt; if (st.endT <= 0 && game.state === 'playing') ch2Ending(); }
+      const down = SX.sections.filter((q) => q.fallen).length;
+      return { sub: st.t < 9 ? `It will go in ${Math.ceil(9 - st.t)}s` : `The bridge is falling: ${down} of 8 spans gone`, mark: player.z > -9 ? { x: 0, z: -12, y: 2.6, label: 'North bank' } : null };
+    },
+  },
+];
+function collapseSection(s) {
+  s.fallen = true; s.fallT = 0; s.g.visible = true;
+  addCollider(0, s.z0 + 1, 7, 2, 0.4, 'water');
+  rebuildNav();
+  sfx('crash');
+  for (let i = 0; i < 16; i++) emit('dust', rand(-3, 3), 0.4, s.z0 + rand(0, 2), rand(-2, 2), rand(1, 3), rand(-1, 1), rand(0.8, 1.5), 0.3, 1.4, 0xcfd6d8, 0.7);
+  const on = (e) => Math.abs(e.x) < 3.6 && e.z >= s.z0 - 0.2 && e.z <= s.z0 + 2.2;
+  for (const z of zombies) if (!z.dead && on(z)) killZombie(z, false, 'ball', { gold: 0, kills: 0 });
+  for (const m of mates) if (!m.dead && on(m)) { damageMate(m, 9999); feed(`${m.name} goes down with the bridge.`); }
+  for (const c of civs) if (!c.dead && civTargetable(c) && on(c)) { c.hp = 0; c.dead = true; c.deadT = 0; feed(`${c.name} goes down with the bridge.`); }
+  if (player.alive && on(player)) { player.hp = 0; player.alive = false; storyFail('Swept away', 'The bridge went down with you on it.', 'over'); }
+}
+function ch2Ending() {
+  const W = civs.filter((c) => c.kind === 'wounded' && !c.dead && c.state === 'safe').length;
+  const standing = mates.filter((m) => !m.dead && m.z < -8).length;
+  playEnding([
+    'The last of the column staggers onto the north bank as the bridge goes down behind it.',
+    'On the far shore the dead crowd the water’s edge in their thousands, and still more come down the road.',
+    'The survivors make it across. But the French army has lost another road home.',
+  ], [-9, 5, -17], [-5, 6, -13], [0, 1.2, 8], () => {
+    markChapterDone(2, { wounded: W });
+    setDoneScreen({ eyebrow: 'Chapter II complete', title: 'The Broken Bridge', lede: 'The survivors make it across, but the bridge collapses behind them. The French army has lost another important route.',
+      stats: [['Wounded saved', `${W} of 4`], ['Men standing', standing], ['Your kills', game.kills], ['Time', fmtTime(story.time)]] });
+  });
+}
+const CH2 = {
+  n: 2, roman: 'II', title: 'The Broken Bridge', key: 'c2', captain: true, who: 'Capt. Lucien Varenne', ready: true, map: 'saxony',
+  blurb: 'Saxony, 1813. A French column is trapped on the wrong bank of the river, and the only bridge is broken.',
+  intro: {
+    eyebrow: 'Chapter II · Saxony, 1813', button: 'Take the column down',
+    paras: ['The retreat has stalled at the river. A French column, its wounded and its guns are caught on the wrong bank, and the only bridge has lost three spans to the ice.',
+      'The engineers can mend it if someone brings them timber and keeps the dead off them. Behind the column, on the Dresden road, something vast is moving.'],
+    manualTitle: 'At the river',
+    manual: [['Hold E', 'Take timber, man a gun, rouse the wounded'], ['Carrying', 'Your hands are full: walk the timber to the bridge'], ['At a gun', 'Aim with the view, fire, E to leave'], ['Engineers', 'Work only while nothing is on top of them. If all three die, the column is lost'], ['Checkpoints', 'At the defence, the wounded and the retreat']],
+  },
+  steps: CH2_STEPS, fns: CH2_FNS, ck: [0, 2, 4, 6],
+  ckPos: { 0: { x: 0, z: 52, yaw: 0 }, 2: { x: 0, z: 11, yaw: Math.PI }, 4: { x: -4, z: 16, yaw: Math.PI }, 6: { x: 0, z: 10, yaw: 0 } },
+  dead: ['The captain has fallen', 'The column is lost on the wrong side of the river.', 'over'],
+  failStats: () => [['Objective', `${story.step + 1} of 7`], ['Your kills', game.kills], ['Column kills', game.guardKills], ['Engineers alive', civs.filter((c) => c.kind === 'sapper' && !c.dead).length]],
+  save(step) {
+    story.ck = { step, time: story.time, gun: weapon.gun, sword: weapon.sword, carts: weapon.carts, bandages: player.bandages, kills: game.kills, heads: game.heads, gkills: game.guardKills,
+      mates: mates.filter((m) => !m.dead).map((m) => ({ name: m.name, gun: m.gun, sword: m.sword, kind: m.kind })),
+      civs: civs.filter((c) => !c.dead).map((c) => ({ def: c.def, hp: c.hp, state: c.state === 'follow' && c.kind === 'wounded' ? 'lying' : c.state })),
+      prog: SX.prog, mat: SX.mat, piles: SX.piles.map((p) => p.taken) };
+  },
+  start(ck) {
+    loadMap('saxony'); resetCommon();
+    game.mode = 'story'; story.on = true; story.ck = ck; story.time = ck ? ck.time : 0; story.step = ck ? ck.step : 0; story.st = { t: 0 }; game.wave = 2;
+    const P = CH.ckPos[story.step];
+    Object.assign(player, { x: P.x, z: P.z, yaw: P.yaw, pitch: -0.05 });
+    if (ck) {
+      Object.assign(weapon, { gun: ck.gun, sword: ck.sword, carts: Math.max(ck.carts, 14), rounds: GUNS[ck.gun].cap });
+      player.bandages = Math.max(ck.bandages, 2); game.kills = ck.kills; game.heads = ck.heads; game.guardKills = ck.gkills;
+      buildGunModel(ck.gun); buildSwordModel(ck.sword);
+      SX.prog = ck.prog; SX.mat = ck.mat; ck.piles.forEach((t, i) => { SX.piles[i].taken = t; SX.piles[i].pile.visible = !t; });
+      if (SX.prog >= 60) openWalkway();
+      setBridgeVisual();
+    }
+    const list = ck ? ck.mates : Array.from({ length: 14 }, () => ({ name: unitName('gren'), gun: 'musket', sword: 'sabre', kind: 'gren' }));
+    list.forEach((d, i) => {
+      const a = (i / list.length) * Math.PI * 2;
+      const m = createMate(i, d.name, P.x + Math.cos(a) * 3.4, P.z + Math.sin(a) * 3.4, Math.cos(a), Math.sin(a), d.kind || 'gren');
+      if (m.kind === 'gren') { m.gun = d.gun; m.sword = d.sword; fillMateGun(m.mesh.userData.gun, m.gun); fillMateSword(m.mesh.userData.sword, m.sword); }
+      m.order = 'follow'; mates.push(m);
+    });
+    if (ck) for (const c of ck.civs) {
+      const near = c.state === 'lying' ? { x: SX.hosp.x + rand(-2, 2), z: SX.hosp.z + rand(0, 2) } : c.state === 'safe' ? { x: SX.post.x + rand(-2, 2), z: SX.post.z } : { x: P.x + rand(-2, 2), z: P.z + 2 };
+      const cv = createCiv(c.def, near.x, near.z); cv.state = c.state; cv.hp = c.hp;
+      if (cv.kind === 'sapper') { const i = civs.filter((o) => o.kind === 'sapper').length - 1; cv.wx = SX.work[i].x; cv.wz = SX.work[i].z; if (cv.state === 'work') { cv.x = cv.wx; cv.z = cv.wz; } }
+      if (cv.state === 'safe') { cv.gx = near.x; cv.gz = near.z; }
+    } else {
+      SAPPERS.forEach((d, i) => { const c = createCiv(d, P.x - 1.5 + i * 1.5, P.z + 2); c.wx = SX.work[i].x; c.wz = SX.work[i].z; });
+      WOUNDED.forEach((d, i) => { const c = createCiv(d, SX.hosp.x - 3 + i * 1.6, SX.hosp.z + 1); c.state = 'lying'; });
+    }
+  },
+};
+CHAPTERS.push(CH1, CH2,
+  stub(3, 'III', 'The Last Fortress', 'France, 1814. A coastal fortress holds while a fleet waits offshore.'),
+  stub(4, 'IV', 'Across the Channel', 'England, 1815. The infection has crossed the sea.'),
+  stub(5, 'V', 'The Last Stand', 'Paris, 1815. Napoléon holds the Arc de Triomphe for twenty waves.'));
+
 /* ---------------- Screens & input ---------------- */
 const SCREENS = ['scr-title', 'scr-pause', 'scr-over', 'scr-shop', 'scr-chapter', 'scr-done', 'scr-chest'];
 function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; }
@@ -4425,13 +4871,13 @@ function lockPointer(soft) {
     if (r && r.catch) r.catch(() => { if (!soft) { freeLook = true; flashHint('Mouse capture unavailable. Arrow keys also turn.'); } });
   } catch (e) { if (!soft) freeLook = true; }
 }
-function setHudMode() { const st = game.mode === 'story'; $('hud').classList.toggle('story', st); $('story-hud').hidden = !st; }
+function setHudMode() { const st = game.mode === 'story'; $('hud').classList.toggle('story', st); $('story-hud').hidden = !st; $('hud').querySelector('.who').textContent = st && CH ? CH.who : 'Napoléon I'; }
 function startGame() {
   initAudio(); goFullscreen();
   if (titleSel.mode === 'story') {
-    storyStart(null); game.state = 'intro'; show('scr-chapter'); $('hud').hidden = true;
+    startChapter(titleSel.ch, null); game.state = 'intro'; show('scr-chapter'); $('hud').hidden = true;
     const onIntro = () => game.state === 'intro';
-    narrate('c1intro1', { delay: 0.5, only: onIntro }); narrate('c1intro2', { queue: true, only: onIntro });
+    if (NARR_MP3[CH.key + 'intro1']) { narrate(CH.key + 'intro1', { delay: 0.5, only: onIntro }); narrate(CH.key + 'intro2', { queue: true, only: onIntro }); }
     return;
   }
   const id = titleSel.mode === 'siege' ? 'fort' : titleSel.map;
@@ -4445,13 +4891,13 @@ function beginChapter() {
   enterStep(story.step, !!story.ck);
 }
 function retry() {
-  if (game.mode === 'story') { storyStart(story.ck); beginChapter(); }
+  if (game.mode === 'story') { startChapter(CH.n, story.ck); beginChapter(); }
   else startGame();
 }
 function pauseGame() { if (game.state !== 'playing') return; game.state = 'paused'; show('scr-pause'); mouseAim = false; }
 function resumeGame() { initAudio(); game.state = 'playing'; show(null); $('hud').hidden = false; if (!cmd.on) lockPointer(); }
 function gameOver() {
-  if (game.mode === 'story') { storyFail('The Emperor has fallen', 'Saint-Aubin is lost, and the Guard with it.', 'c1dead'); return; }
+  if (game.mode === 'story') { storyFail(CH.dead[0], CH.dead[1], CH.dead[2]); return; }
   game.state = 'over';
   closeCommandUI();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -4468,7 +4914,7 @@ function gameOver() {
 }
 function toTitle() {
   $('cine').hidden = true; $('objmark').hidden = true; $('hud').hidden = true;
-  if (curMap === 'burning') curMap = null;
+  if (curMap && MAPS[curMap].story) curMap = null;
   show('scr-title'); applyTitleSel();
 }
 $('btn-start').addEventListener('click', startGame);
@@ -4477,7 +4923,8 @@ $('btn-resume').addEventListener('click', resumeGame);
 $('btn-quit').addEventListener('click', toTitle);
 $('btn-again').addEventListener('click', retry);
 $('btn-chapter').addEventListener('click', beginChapter);
-$('btn-done-again').addEventListener('click', () => { storyStart(null); beginChapter(); });
+$('btn-done-again').addEventListener('click', () => { startChapter(CH.n, null); beginChapter(); });
+$('btn-done-next').addEventListener('click', () => { const n = CH.n + 1; titleSel.ch = n; startChapter(n, null); game.state = 'intro'; show('scr-chapter'); $('hud').hidden = true; });
 $('btn-done-menu').addEventListener('click', toTitle);
 $('btn-menu').addEventListener('click', toTitle);
 $('cmd').addEventListener('click', (e) => {
@@ -4531,7 +4978,7 @@ window.addEventListener('mousemove', (e) => {
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code) && game.state === 'playing') e.preventDefault();
   keys[e.code] = true;
-  if (game.state === 'cutscene' && !e.repeat && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); finishFinale(); return; }
+  if (game.state === 'cutscene' && !e.repeat && ['Space', 'Enter', 'Escape'].includes(e.code)) { e.preventDefault(); if (endC.on) finishEnding(); else finishFinale(); return; }
   if (e.repeat || game.state !== 'playing') return;
   if (game.deploy && (e.code === 'Enter' || e.code === 'NumpadEnter')) { startFirstWave(); return; }
   if (e.code === 'Tab' || e.code === 'KeyT') { if (cmd.on) exitCommand(); else enterCommand(); return; }
@@ -4739,7 +5186,10 @@ function frame(now) {
   } else if (game.state === 'title' || game.state === 'over' || game.state === 'intro') {
     updateMates(dt);
     if (game.state === 'over') { updateZombies(dt); if (story.on) { updateCivs(dt); updateCarriage(dt); } }
-  } else if (game.state === 'cutscene') { updateCarriage(rdt); updateCivs(rdt); updateFinale(rdt); }
+  } else if (game.state === 'cutscene') {
+    if (endC.on) { updateZombies(rdt); updateMates(rdt); updateCivs(rdt); updateEnding(rdt); }
+    else { updateCarriage(rdt); updateCivs(rdt); updateFinale(rdt); }
+  }
   updateBell(dt);
   for (const f of animated) f(dt);
   updateFires(dt);
@@ -4787,4 +5237,5 @@ requestAnimationFrame(frame);
 
 </script>
 
-</body></html>
+</body>
+</html>
