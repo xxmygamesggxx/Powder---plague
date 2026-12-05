@@ -4839,13 +4839,20 @@ function playEnding(caps, cam0, cam1, look, then) {
   endC.on = true; endC.t = 0; endC.ci = -2; endC.then = then;
   endC.caps = []; let at = 0.6;
   for (const c of caps) { const len = Math.max(4, c.length * 0.055); endC.caps.push([at, at + len, c]); at += len; }
-  endC.end = at + 1; endC.cam0.set(...cam0); endC.cam1.set(...cam1); endC.look.set(...look);
+  endC.end = at + 1; endC.said = false; endC.cam0.set(...cam0); endC.cam1.set(...cam1); endC.look.set(...look);
   $('hud').hidden = true; $('objmark').hidden = true; $('cine').hidden = false; $('cine-cap').textContent = ''; $('cine-cap').classList.remove('show');
 }
 function updateEnding(dt) {
   endC.t += dt;
   const ci = endC.caps.findIndex((c) => endC.t >= c[0] && endC.t < c[1]);
   if (ci !== endC.ci) { endC.ci = ci; const el = $('cine-cap'); if (ci >= 0) el.textContent = endC.caps[ci][2]; el.classList.toggle('show', ci >= 0); }
+  // a recorded closing line, if there is one, is read over the last caption and holds the scene until it ends
+  const ek = CH && CH.key + 'end';
+  if (ci === endC.caps.length - 1 && !endC.said && ek && NARR_MP3[ek]) {
+    endC.said = true; narrate(ek);
+    const buf = narrBufs[ek];
+    if (buf) { const need = endC.t + buf.duration + 1.2; endC.caps[ci][1] = Math.max(endC.caps[ci][1], need - 0.6); endC.end = Math.max(endC.end, need); }
+  }
   camera.position.lerpVectors(endC.cam0, endC.cam1, ease(clamp(endC.t / endC.end, 0, 1))); camera.lookAt(endC.look);
   if (Math.abs(camera.fov - 55) > 0.05) { camera.fov = 55; camera.updateProjectionMatrix(); }
   if (endC.t > endC.end) finishEnding();
