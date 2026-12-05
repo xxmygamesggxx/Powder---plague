@@ -336,8 +336,8 @@ body.touch #cmd-touchmode { display: inline-block; }
   <div class="adm-grid adm-speed"><span>Speed</span><button type="button" data-speed="0.5">½×</button><button type="button" data-speed="1">1×</button><button type="button" data-speed="2">2×</button></div>
   <h3>Actions</h3>
   <div class="adm-grid"><button type="button" data-a="killall">Kill all</button><button type="button" data-a="clear">Clear the field</button><button type="button" data-a="heal">Heal everyone</button><button type="button" data-a="revive">Revive me</button><button type="button" data-a="wave" id="adm-wave">Next wave</button></div>
-  <h3>Progress</h3>
-  <div class="adm-grid"><button type="button" data-a="laurels">+5,000 laurels</button><button type="button" data-a="unlockall">Unlock all items</button><button type="button" data-a="chapters">Unlock all chapters</button></div>
+  <h3 id="adm-prog-h">Progress</h3>
+  <div class="adm-grid" id="adm-prog"><button type="button" data-a="laurels">+5,000 laurels</button><button type="button" data-a="unlockall">Unlock all items</button><button type="button" data-a="chapters">Unlock all chapters</button></div>
 </div>
 <div id="cmd" hidden>
   <div class="cmd-top"><b>Command</b><span id="cmd-sel">0 selected</span> · time slowed<div id="cmd-msg"></div></div>
@@ -416,7 +416,7 @@ body.touch #cmd-touchmode { display: inline-block; }
     <p class="eyebrow">Champagne · February 1814</p>
     <h1>Powder <span class="amp">&amp;</span> Plague</h1>
     <p class="lede">You are Napoléon, with ten grenadiers of the Old Guard and a countryside full of the walking dead. The Guard can fall. If the Emperor falls, it is over.</p>
-    <div class="modes" role="tablist" aria-label="Mode"><button type="button" class="mode" data-mode="story" role="tab">Story</button><button type="button" class="mode" data-mode="endless" role="tab">Endless</button><button type="button" class="mode" data-mode="siege" role="tab">Siege</button><button type="button" class="mode" data-mode="sandbox" role="tab" id="mode-sandbox" hidden>Sandbox</button></div>
+    <div class="modes" role="tablist" aria-label="Mode"><button type="button" class="mode" data-mode="story" role="tab">Story</button><button type="button" class="mode" data-mode="endless" role="tab">Endless</button><button type="button" class="mode" data-mode="siege" role="tab">Siege</button><button type="button" class="mode" data-mode="sandbox" role="tab" id="mode-sandbox">Sandbox</button></div>
     <div class="loadout">
       <label>Nation<select id="lo-nation"></select></label>
       <label>Class<select id="lo-class"></select></label>
@@ -3247,7 +3247,7 @@ function updateHUD(dt) {
   setText('kills', String(game.kills)); setText('heads', String(game.heads)); setText('gold', String(p.gold));
   if (story.on) { setText('wave-label', CH.steps[story.step].title); setText('wave-sub', story.sub); }
   else if (game.deploy) { setText('wave-label', 'Deployment'); setText('wave-sub', TOUCH ? 'Place your men · Start wave when ready' : 'Place your men · Enter or Start wave when ready'); }
-  else if (game.mode === 'sandbox') { setText('wave-label', 'Sandbox'); setText('wave-sub', profile.admin ? (TOUCH ? 'Admin button: spawn anything' : 'F9: the admin panel') : ''); }
+  else if (game.mode === 'sandbox') { setText('wave-label', 'Sandbox'); setText('wave-sub', (TOUCH ? 'Admin button: spawn anything' : 'F9: the admin panel') + ' · nothing is earned here'); }
   else if (game.between) { setText('wave-label', game.wave ? `Wave ${game.wave} held` : 'Form square'); setText('wave-sub', `Next wave in ${Math.ceil(Math.max(0, game.inter))}s`); }
   else { const left = game.toSpawn + zombies.reduce((n, z) => n + (z.dead ? 0 : 1), 0); setText('wave-label', `Wave ${game.wave}`); setText('wave-sub', `${left} still walking` + (FORT ? (FORT.gate.broken ? ' · the gate is down' : ` · gate ${Math.ceil(FORT.gate.hp / FORT.gate.max * 100)}%`) : '')); }
   setText('slot-1', `1 · ${G.short}`); setText('slot-2', `2 · ${SWORDS[w.sword].short}`);
@@ -4265,7 +4265,7 @@ function renderPick() {
   } else if (titleSel.mode === 'sandbox') {
     const ids = [...ENDLESS_MAPS, 'fort', 'burning', 'saxony', 'coast', 'england', 'seine', 'etoile'];
     if (!titleSel.sbmap || !MAPS[titleSel.sbmap]) titleSel.sbmap = 'village';
-    el.innerHTML = '<p class="campaign">Sandbox · any map, no waves, everything from the admin panel</p>' + ids.map((id) => `<button type="button" class="pick-item${id === titleSel.sbmap ? ' on' : ''}" data-sbmap="${id}"><b>${MAPS[id].name}</b><span>${MAPS[id].big ? 'Open country, ' + (MAP_RATING[id] || {}).label + '.' : MAPS[id].story ? 'A campaign map.' : (MAPS[id].blurb || '')}</span></button>`).join('');
+    el.innerHTML = '<p class="campaign">Sandbox · any map, no waves, spawn anything from the admin panel · no laurels are earned here</p>' + ids.map((id) => `<button type="button" class="pick-item${id === titleSel.sbmap ? ' on' : ''}" data-sbmap="${id}"><b>${MAPS[id].name}</b><span>${MAPS[id].big ? 'Open country, ' + (MAP_RATING[id] || {}).label + '.' : MAPS[id].story ? 'A campaign map.' : (MAPS[id].blurb || '')}</span></button>`).join('');
   } else {
     el.innerHTML = ENDLESS_MAPS.map((id) => { const M = MAPS[id], b = bestFor(id), lock = MAP_PRICE[id] && !owns('map', id), R = MAP_RATING[id]; if (lock) return `<button type="button" class="pick-item${id === titleSel.map ? ' on' : ''}" data-map="${id}"><b>${M.name}</b><span>${M.blurb}</span><em>Locked · ${MAP_PRICE[id]} laurels in the Armoury · ${R.label}</em></button>`; return `<button type="button" class="pick-item${id === titleSel.map ? ' on' : ''}" data-map="${id}"><b>${M.name}</b><span>${M.blurb}</span><em>${b ? 'Furthest stand: wave ' + b : 'Not yet held'}</em></button>`; }).join('');
   }
@@ -4274,7 +4274,6 @@ function renderPick() {
   $('btn-start').disabled = titleSel.mode === 'story' && !(CHAPTERS[titleSel.ch - 1].ready && chapterOpen(titleSel.ch));
 }
 function applyTitleSel() {
-  if (titleSel.mode === 'sandbox' && !profile.admin) titleSel.mode = 'endless';
   setNation(titleSel.mode === 'story' ? null : profile.sel.nat); applyLook(titleSel.mode === 'story');
   const id = titleSel.mode === 'story' ? CHAPTERS[titleSel.ch - 1].map : titleSel.mode === 'siege' ? 'fort' : titleSel.mode === 'sandbox' ? (MAPS[titleSel.sbmap] && !MAPS[titleSel.sbmap].big ? titleSel.sbmap : 'village') : (MAPS[titleSel.map].big ? 'village' : titleSel.map);
   if (curMap !== id) loadMap(id);
@@ -6349,10 +6348,10 @@ function redeem(text) {
   const t = String(text || '').trim().toLowerCase(); if (!t) return 'Type a code first.';
   const what = CODES[codeHash(t)];
   if (!what) return 'That code is not recognised.';
-  if (what === 'admin') { const had = profile.admin; profile.admin = true; saveProfile(); renderModes(); return had ? 'The admin panel is already yours.' : 'Admin unlocked: a Sandbox mode on the title, and the admin panel (F9 or the Admin button) in every mode.'; }
+  if (what === 'admin') { const had = profile.admin; profile.admin = true; saveProfile(); renderModes(); return had ? 'The admin panel is already yours.' : 'Admin unlocked: the admin panel (F9 or the Admin button) in every mode, with laurels and unlocks.'; }
   return 'Code accepted.';
 }
-function renderModes() { const b = $('mode-sandbox'); if (b) b.hidden = !profile.admin; if ($('hud-admin').parentNode !== $('hud')) $('hud').appendChild($('hud-admin')); const a = $('hud-admin'); if (a) a.hidden = !profile.admin; }
+function renderModes() { const b = $('mode-sandbox'); if (b) b.hidden = false; if ($('hud-admin').parentNode !== $('hud')) $('hud').appendChild($('hud-admin')); const a = $('hud-admin'); if (a) a.hidden = !(profile.admin || game.mode === 'sandbox'); }
 // the armoury: buy and equip
 let armTab = 'cls';
 const ARM_TABS = { cls: ['Classes', CLASSES], skin: ['Uniforms', SKINS], nat: ['Nations', NATIONS], map: ['Maps', null] };
@@ -6663,6 +6662,7 @@ function adminAct(a) {
     if (game.mode === 'story') { if (story.step + 1 < CH.fns.length) { for (const z of zombies) if (!z.dead) { z.dead = true; z.deadT = 0; } enterStep(story.step + 1); feed('Admin: objective skipped'); } }
     else if (game.mode === 'endless' || game.mode === 'siege') { game.toSpawn = 0; for (const z of zombies) if (!z.dead) { z.dead = true; z.deadT = 0; } if (game.deploy) startFirstWave(); else if (game.between) game.inter = 0.2; feed('Admin: on to the next wave'); }
   }
+  else if ((a === 'laurels' || a === 'unlockall' || a === 'chapters') && !profile.admin) return;
   else if (a === 'laurels') { profile.laurels += 5000; saveProfile(); feed('Admin: +5,000 laurels'); }
   else if (a === 'unlockall') { for (const [k, T] of [['cls', CLASSES], ['skin', SKINS], ['nat', NATIONS]]) for (const id in T) if (!owns(k, id)) profile.owned[k].push(id); for (const id in MAP_PRICE) if (!owns('map', id)) profile.owned.map.push(id); saveProfile(); feed('Admin: every class, uniform, nation and map unlocked'); }
   else if (a === 'chapters') { profile.allCh = true; saveProfile(); feed('Admin: every chapter unlocked'); }
@@ -6672,13 +6672,15 @@ function renderAdmin() {
   const p = $('admin'); if (!p) return;
   for (const k of ['god', 'ammo', 'onehit', 'freeze', 'auto']) { const b = p.querySelector(`[data-t="${k}"]`); if (b) { b.classList.toggle('on', !!admin[k]); b.setAttribute('aria-pressed', String(!!admin[k])); } }
   p.querySelectorAll('[data-speed]').forEach((b) => b.classList.toggle('on', +b.dataset.speed === admin.speed));
+  $('adm-prog').hidden = $('adm-prog-h').hidden = !profile.admin;
   $('adm-auto-row').hidden = !(game.mode === 'sandbox' && mapDef && mapDef.big);
   $('adm-wave').textContent = game.mode === 'story' ? 'Skip objective' : 'Next wave';
   $('adm-wave').hidden = game.mode === 'sandbox';
   $('adm-info').textContent = `${zombies.filter((z) => !z.dead).length} hostile · ${mates.filter((m) => !m.dead).length} friendly · ${profile.laurels.toLocaleString('en')} laurels`;
 }
+const adminAllowed = () => profile.admin || game.mode === 'sandbox';
 function toggleAdmin(force) {
-  if (!profile.admin) return;
+  if (!adminAllowed() && force !== false) return;
   admin.open = force !== undefined ? force : !admin.open;
   $('admin').hidden = !admin.open;
   if (admin.open) { mouseAim = false; for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); renderAdmin(); }
@@ -6698,7 +6700,7 @@ $('admin').addEventListener('click', (e) => {
 });
 $('admin').addEventListener('keydown', (e) => e.stopPropagation());
 $('hud-admin').addEventListener('click', () => toggleAdmin());
-window.addEventListener('keydown', (e) => { if (e.code === 'F9' && profile.admin && game.state === 'playing') { e.preventDefault(); toggleAdmin(); } }, true);
+window.addEventListener('keydown', (e) => { if (e.code === 'F9' && adminAllowed() && game.state === 'playing') { e.preventDefault(); toggleAdmin(); } }, true);
 // enemy soldiers: a rival army that has lost its head, firing on anything that moves
 TYPES.soldier = { hp: 140, speed: 2.5, dmg: 14, reach: 1.45, windup: 0.5, cooldown: 1.1, scale: 1, armor: 0.9, score: 25, gold: 25, ranged: true };
 function rivalNation() { return NAT === NATIONS.britain ? Object.assign({ gun: 'musket' }, { coat: 0x24356e, facing: 0xa3241f, trousers: 0xe6e1d3, hat: 'bear', plume: 0xa3241f }) : NATIONS.britain; }
